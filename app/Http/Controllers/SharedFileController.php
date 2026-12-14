@@ -32,7 +32,7 @@ class SharedFileController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
             'folder' => ['nullable', 'integer'],
         ]);
-        $search = $filters['search'] ?? '';
+        $search = trim((string) ($filters['search'] ?? ''));
         $currentFolder = isset($filters['folder'])
             ? SharedFolder::findOrFail($filters['folder'])
             : null;
@@ -45,12 +45,17 @@ class SharedFileController extends Controller
         }
 
         $files = SharedFile::query()
-            ->with('user')
-            ->where('folder_id', $currentFolder?->id)
-            ->when($search, function (Builder $query) use ($search): void {
+            ->with(['user', 'folder'])
+            ->when($search === '', function (Builder $query) use ($currentFolder): void {
+                $query->where('folder_id', $currentFolder?->id);
+            })
+            ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $query) use ($search): void {
                     $query->where('original_name', 'like', "%{$search}%")
                         ->orWhereHas('user', function (Builder $query) use ($search): void {
+                            $query->where('name', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('folder', function (Builder $query) use ($search): void {
                             $query->where('name', 'like', "%{$search}%");
                         });
                 });
@@ -61,7 +66,12 @@ class SharedFileController extends Controller
 
         $folders = SharedFolder::query()
             ->withCount(['children', 'files'])
-            ->where('parent_id', $currentFolder?->id)
+            ->when($search === '', function (Builder $query) use ($currentFolder): void {
+                $query->where('parent_id', $currentFolder?->id);
+            })
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $query->where('name', 'like', "%{$search}%");
+            })
             ->orderBy('name')
             ->get();
 

@@ -107,7 +107,7 @@
         <div>
             <strong>Folder</strong>
             <span>Kelompokkan berkas agar lebih mudah ditemukan.</span>
-            @if ($currentFolder && $folders->isNotEmpty())
+            @if ($currentFolder && $folders->isNotEmpty() && !$search)
                 <nav class="folder-navigation" aria-label="Navigasi folder" style="margin-top: 10px;">
                     <a
                         class="folder-back-button"
@@ -210,9 +210,9 @@
     <section class="files-section">
         <div class="section-heading">
             <div>
-                <h2>Berkas terbaru</h2>
-                <p>File yang tersedia untuk anggota workspace.</p>
-                @if ($currentFolder && $folders->isEmpty())
+                <h2>{{ $search ? 'Hasil pencarian' : 'Berkas terbaru' }}</h2>
+                <p>{{ $search ? 'Menampilkan berkas dan folder dari seluruh workspace.' : 'File yang tersedia untuk anggota workspace.' }}</p>
+                @if ($currentFolder && ($folders->isEmpty() || $search))
                     <nav class="folder-navigation" aria-label="Navigasi folder" style="margin-top: 10px;">
                         <a
                             class="folder-back-button"
@@ -235,9 +235,17 @@
                     </nav>
                 @endif
             </div>
-            <form method="GET" action="{{ route('files.index') }}" class="search-form">
+            <form method="GET" action="{{ route('files.index') }}" class="search-form" id="live-search-form">
                 <span aria-hidden="true">⌕</span>
-                <input type="search" name="search" value="{{ $search }}" placeholder="Cari nama file atau anggota..." aria-label="Cari file">
+                <input
+                    type="search"
+                    name="search"
+                    id="live-search-input"
+                    value="{{ $search }}"
+                    placeholder="Cari nama file, folder, atau anggota..."
+                    aria-label="Cari file"
+                    autocomplete="off"
+                >
                 @if ($currentFolder)
                     <input type="hidden" name="folder" value="{{ $currentFolder->id }}">
                 @endif
@@ -247,82 +255,197 @@
             </form>
         </div>
 
-        <div class="file-table-wrap">
-            <table class="file-table">
-                <thead>
-                    <tr>
-                        <th>Nama berkas</th>
-                        <th>Diunggah oleh</th>
-                        <th>Ukuran</th>
-                        <th>Tanggal</th>
-                        <th><span class="sr-only">Aksi</span></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($files as $file)
+        <div id="live-search-results">
+            <div class="file-table-wrap">
+                <table class="file-table">
+                    <thead>
                         <tr>
-                            <td>
-                                <div class="file-name-cell">
-                                    <span class="file-type">{{ strtoupper(pathinfo($file->original_name, PATHINFO_EXTENSION) ?: 'FILE') }}</span>
-                                    <span class="file-name-text" title="{{ $file->original_name }}">{{ $file->original_name }}</span>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="member-cell">
-                                    <span class="member-avatar">{{ mb_strtoupper(mb_substr($file->user->name, 0, 1)) }}</span>
-                                    {{ $file->user->name }}
-                                </div>
-                            </td>
-                            <td class="muted-cell">
-                                {{ $file->size >= 1048576 ? number_format($file->size / 1048576, 1).' MB' : number_format($file->size / 1024, 0).' KB' }}
-                            </td>
-                            <td class="muted-cell">{{ $file->created_at->format('d M Y') }}</td>
-                            <td>
-                                <div class="file-actions">
-                                    @if ($file->isPreviewable())
-                                        <a
-                                            class="action-button preview-action"
-                                            href="{{ route('files.preview', ['sharedFile' => $file] + ($currentFolder ? ['folder' => $currentFolder->id] : [])) }}"
-                                        >Lihat</a>
-                                    @endif
-                                    <a class="action-button download-action" href="{{ route('files.download', $file) }}">Unduh <span>↓</span></a>
-                                    @if ($file->user_id === auth()->id() || auth()->user()->is_admin)
-                                        <a class="action-button" href="{{ route('files.share', $file) }}">Bagikan</a>
-                                    @endif
-                                    @if ($file->user_id === auth()->id() || auth()->user()->is_admin)
-                                        <form method="POST" action="{{ route('files.destroy', $file) }}" onsubmit="return confirm('Hapus berkas ini dari workspace?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button class="action-button delete-action" type="submit" aria-label="Hapus {{ $file->original_name }}">Hapus</button>
-                                        </form>
-                                    @endif
-                                </div>
-                            </td>
+                            <th>Nama berkas</th>
+                            <th>Diunggah oleh</th>
+                            <th>Ukuran</th>
+                            <th>Tanggal</th>
+                            <th><span class="sr-only">Aksi</span></th>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5">
-                                <div class="empty-state">
-                                    <div class="empty-icon">▤</div>
-                                    <strong>{{ $search ? 'Berkas tidak ditemukan' : 'Belum ada berkas' }}</strong>
-                                    <p>{{ $search ? 'Coba kata kunci lain.' : 'Unggah berkas pertama untuk mulai berbagi dengan tim.' }}</p>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                    </thead>
+                    <tbody>
+                        @forelse ($files as $file)
+                            <tr>
+                                <td>
+                                    <div class="file-name-cell">
+                                        <span class="file-type">{{ strtoupper(pathinfo($file->original_name, PATHINFO_EXTENSION) ?: 'FILE') }}</span>
+                                        <div style="min-width: 0;">
+                                            <span class="file-name-text" title="{{ $file->original_name }}">{{ $file->original_name }}</span>
+                                            @if ($search)
+                                                <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">
+                                                    Lokasi:
+                                                    @if ($file->folder)
+                                                        <a href="{{ route('files.index', ['folder' => $file->folder->id]) }}" style="color: #0284c7; text-decoration: none; font-weight: 500;">
+                                                            ▰ {{ $file->folder->name }}
+                                                        </a>
+                                                    @else
+                                                        <span>Semua file (Utama)</span>
+                                                    @endif
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="member-cell">
+                                        <span class="member-avatar">{{ mb_strtoupper(mb_substr($file->user->name, 0, 1)) }}</span>
+                                        {{ $file->user->name }}
+                                    </div>
+                                </td>
+                                <td class="muted-cell">
+                                    {{ $file->size >= 1048576 ? number_format($file->size / 1048576, 1).' MB' : number_format($file->size / 1024, 0).' KB' }}
+                                </td>
+                                <td class="muted-cell">{{ $file->created_at->format('d M Y') }}</td>
+                                <td>
+                                    <div class="file-actions">
+                                        @if ($file->isPreviewable())
+                                            <a
+                                                class="action-button preview-action"
+                                                href="{{ route('files.preview', ['sharedFile' => $file] + ($currentFolder ? ['folder' => $currentFolder->id] : [])) }}"
+                                            >Lihat</a>
+                                        @endif
+                                        <a class="action-button download-action" href="{{ route('files.download', $file) }}">Unduh <span>↓</span></a>
+                                        @if ($file->user_id === auth()->id() || auth()->user()->is_admin)
+                                            <a class="action-button" href="{{ route('files.share', $file) }}">Bagikan</a>
+                                        @endif
+                                        @if ($file->user_id === auth()->id() || auth()->user()->is_admin)
+                                            <form method="POST" action="{{ route('files.destroy', $file) }}" onsubmit="return confirm('Hapus berkas ini dari workspace?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button class="action-button delete-action" type="submit" aria-label="Hapus {{ $file->original_name }}">Hapus</button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5">
+                                    <div class="empty-state">
+                                        <div class="empty-icon">▤</div>
+                                        <strong>{{ $search ? 'Berkas tidak ditemukan' : 'Belum ada berkas' }}</strong>
+                                        <p>{{ $search ? 'Coba kata kunci lain.' : 'Unggah berkas pertama untuk mulai berbagi dengan tim.' }}</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
 
-        @if ($files->hasPages())
-            <div class="pagination-wrap">{{ $files->links() }}</div>
-        @endif
+            @if ($files->hasPages())
+                <div class="pagination-wrap">{{ $files->links() }}</div>
+            @endif
+        </div>
     </section>
 
     <footer class="page-footer">
         <span>File Sharing <span>·</span> Divisi Operational Control</span>
         <span>File disimpan secara privat dan hanya bisa diakses setelah masuk.</span>
     </footer>
+
+    <script>
+        (() => {
+            const searchForm = document.getElementById('live-search-form');
+            const searchInput = document.getElementById('live-search-input');
+
+            if (!searchForm || !searchInput) {
+                return;
+            }
+
+            let debounceTimer = null;
+            let activeSearchController = null;
+
+            const performLiveSearch = async () => {
+                if (activeSearchController) {
+                    activeSearchController.abort();
+                }
+
+                activeSearchController = new AbortController();
+                const formData = new FormData(searchForm);
+                const params = new URLSearchParams();
+
+                for (const [key, value] of formData.entries()) {
+                    if (String(value).trim() !== '') {
+                        params.append(key, String(value));
+                    }
+                }
+
+                const queryString = params.toString();
+                const targetUrl = queryString ? `${searchForm.action}?${queryString}` : searchForm.action;
+
+                try {
+                    const response = await fetch(targetUrl, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        signal: activeSearchController.signal,
+                    });
+
+                    if (!response.ok) {
+                        return;
+                    }
+
+                    const htmlText = await response.text();
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(htmlText, 'text/html');
+
+                    const newResults = doc.getElementById('live-search-results');
+                    const currentResults = document.getElementById('live-search-results');
+                    if (newResults && currentResults) {
+                        currentResults.innerHTML = newResults.innerHTML;
+                    }
+
+                    const newHeading = doc.querySelector('.files-section .section-heading > div');
+                    const currentHeading = document.querySelector('.files-section .section-heading > div');
+                    if (newHeading && currentHeading) {
+                        currentHeading.innerHTML = newHeading.innerHTML;
+                    }
+
+                    const newFolderGrid = doc.querySelector('.folder-grid');
+                    const currentFolderGrid = document.querySelector('.folder-grid');
+                    const folderToolbar = document.querySelector('.folder-toolbar');
+
+                    if (newFolderGrid) {
+                        if (currentFolderGrid) {
+                            currentFolderGrid.innerHTML = newFolderGrid.innerHTML;
+                        } else if (folderToolbar) {
+                            folderToolbar.insertAdjacentElement('afterend', newFolderGrid);
+                        }
+                    } else if (currentFolderGrid) {
+                        currentFolderGrid.remove();
+                    }
+
+                    const newClearBtn = doc.querySelector('#live-search-form .clear-search');
+                    const currentClearBtn = searchForm.querySelector('.clear-search');
+                    if (newClearBtn && !currentClearBtn) {
+                        searchForm.appendChild(newClearBtn);
+                    } else if (!newClearBtn && currentClearBtn) {
+                        currentClearBtn.remove();
+                    }
+
+                    window.history.replaceState({}, '', targetUrl);
+                } catch (error) {
+                    if (error.name !== 'AbortError') {
+                        // Biarkan jika dibatalkan saat mengetik cepat
+                    }
+                }
+            };
+
+            searchInput.addEventListener('input', () => {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(performLiveSearch, 300);
+            });
+
+            searchForm.addEventListener('submit', (event) => {
+                event.preventDefault();
+                clearTimeout(debounceTimer);
+                performLiveSearch();
+            });
+        })();
+    </script>
 
     <script>
         (() => {
