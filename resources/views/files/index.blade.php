@@ -107,6 +107,28 @@
         <div>
             <strong>Folder</strong>
             <span>Kelompokkan berkas agar lebih mudah ditemukan.</span>
+            @if ($currentFolder)
+                <nav class="folder-navigation" aria-label="Navigasi folder" style="margin-top: 10px;">
+                    <a
+                        class="folder-back-button"
+                        href="{{ $currentFolder->parent_id ? route('files.index', ['folder' => $currentFolder->parent_id]) : route('files.index') }}"
+                        aria-label="Kembali ke folder sebelumnya"
+                    >
+                        <span aria-hidden="true">←</span> Kembali
+                    </a>
+                    <div class="folder-breadcrumbs" aria-label="Lokasi folder">
+                        <a href="{{ route('files.index') }}">Semua file</a>
+                        @foreach ($folderPath as $folderItem)
+                            <span>›</span>
+                            @if ($folderItem->id === $currentFolder->id)
+                                <strong>{{ $folderItem->name }}</strong>
+                            @else
+                                <a href="{{ route('files.index', ['folder' => $folderItem->id]) }}">{{ $folderItem->name }}</a>
+                            @endif
+                        @endforeach
+                    </div>
+                </nav>
+            @endif
         </div>
         <form method="POST" action="{{ route('folders.store') }}" class="folder-create-form">
             @csrf
@@ -190,7 +212,7 @@
             <div>
                 <h2>Berkas terbaru</h2>
                 <p>File yang tersedia untuk anggota workspace.</p>
-                @if ($currentFolder)
+                @if ($currentFolder && $folders->isEmpty())
                     <nav class="folder-navigation" aria-label="Navigasi folder" style="margin-top: 10px;">
                         <a
                             class="folder-back-button"
