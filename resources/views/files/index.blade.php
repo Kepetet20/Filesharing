@@ -13,29 +13,6 @@
         <span class="updated-pill"><span></span> Sinkron untuk seluruh tim</span>
     </section>
 
-    @if ($currentFolder)
-        <nav class="folder-navigation" aria-label="Navigasi folder">
-            <a
-                class="folder-back-button"
-                href="{{ $currentFolder->parent_id ? route('files.index', ['folder' => $currentFolder->parent_id]) : route('files.index') }}"
-                aria-label="Kembali ke folder sebelumnya"
-            >
-                <span aria-hidden="true">←</span> Kembali
-            </a>
-            <div class="folder-breadcrumbs" aria-label="Lokasi folder">
-                <a href="{{ route('files.index') }}">Semua file</a>
-                @foreach ($folderPath as $folderItem)
-                    <span>›</span>
-                    @if ($folderItem->id === $currentFolder->id)
-                        <strong>{{ $folderItem->name }}</strong>
-                    @else
-                        <a href="{{ route('files.index', ['folder' => $folderItem->id]) }}">{{ $folderItem->name }}</a>
-                    @endif
-                @endforeach
-            </div>
-        </nav>
-    @endif
-
     <section class="stats-grid">
         <div class="stat-card">
             <div class="stat-icon files-icon">▤</div>
@@ -213,6 +190,28 @@
             <div>
                 <h2>Berkas terbaru</h2>
                 <p>File yang tersedia untuk anggota workspace.</p>
+                @if ($currentFolder)
+                    <nav class="folder-navigation" aria-label="Navigasi folder" style="margin-top: 10px;">
+                        <a
+                            class="folder-back-button"
+                            href="{{ $currentFolder->parent_id ? route('files.index', ['folder' => $currentFolder->parent_id]) : route('files.index') }}"
+                            aria-label="Kembali ke folder sebelumnya"
+                        >
+                            <span aria-hidden="true">←</span> Kembali
+                        </a>
+                        <div class="folder-breadcrumbs" aria-label="Lokasi folder">
+                            <a href="{{ route('files.index') }}">Semua file</a>
+                            @foreach ($folderPath as $folderItem)
+                                <span>›</span>
+                                @if ($folderItem->id === $currentFolder->id)
+                                    <strong>{{ $folderItem->name }}</strong>
+                                @else
+                                    <a href="{{ route('files.index', ['folder' => $folderItem->id]) }}">{{ $folderItem->name }}</a>
+                                @endif
+                            @endforeach
+                        </div>
+                    </nav>
+                @endif
             </div>
             <form method="GET" action="{{ route('files.index') }}" class="search-form">
                 <span aria-hidden="true">⌕</span>
