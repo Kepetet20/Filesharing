@@ -98,8 +98,7 @@
                         class="button button-secondary"
                         id="cancel-upload-button"
                         type="button"
-                        style="border-color: #dc2626; color: #dc2626;"
-                        hidden
+                        style="display: none; border-color: #dc2626; color: #dc2626;"
                     >
                         ✕ Batalkan
                     </button>
@@ -396,12 +395,12 @@
             const setUploadingState = (uploading) => {
                 isUploading = uploading;
                 submitButton.disabled = uploading;
+                submitButton.style.display = uploading ? 'none' : '';
                 input.disabled = uploading;
                 folderInput.disabled = uploading;
-                cancelButton.hidden = !uploading;
+                cancelButton.style.display = uploading ? 'inline-flex' : 'none';
                 if (folderPickerLabel) {
-                    folderPickerLabel.style.pointerEvents = uploading ? 'none' : '';
-                    folderPickerLabel.style.opacity = uploading ? '0.5' : '';
+                    folderPickerLabel.style.display = uploading ? 'none' : '';
                 }
             };
 
@@ -689,7 +688,7 @@
                                 return;
                             }
 
-                            cancelButton.hidden = true;
+                            cancelButton.style.display = 'none';
                             selection.textContent = `${completedFiles} berkas selesai diunggah. Membuka folder...`;
                             progress.setAttribute('aria-valuenow', '100');
                             progressBar.style.width = '100%';
