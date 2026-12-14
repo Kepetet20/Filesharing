@@ -107,7 +107,7 @@
         <div>
             <strong>Folder</strong>
             <span>Kelompokkan berkas agar lebih mudah ditemukan.</span>
-            @if ($currentFolder)
+            @if ($currentFolder && $folders->isNotEmpty())
                 <nav class="folder-navigation" aria-label="Navigasi folder" style="margin-top: 10px;">
                     <a
                         class="folder-back-button"
