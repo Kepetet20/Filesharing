@@ -28,7 +28,7 @@
             </div>
             <div class="user-form-field">
                 <label for="password">Kata sandi baru <span>(opsional)</span></label>
-                <input id="password" name="password" type="password" minlength="12" autocomplete="new-password" placeholder="Kosongkan jika tidak diubah">
+                <input id="password" name="password" type="password" minlength="9" autocomplete="new-password" placeholder="Kosongkan jika tidak diubah">
             </div>
             <div class="user-form-field">
                 <label for="password_confirmation">Ulangi kata sandi baru</label>

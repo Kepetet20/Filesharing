@@ -38,7 +38,7 @@
             </div>
             <div class="user-form-field">
                 <label for="password_confirmation">Ulangi kata sandi</label>
-                <input id="password_confirmation" name="password_confirmation" type="password" required minlength="12" autocomplete="new-password" placeholder="Ketik ulang kata sandi">
+                <input id="password_confirmation" name="password_confirmation" type="password" required minlength="9" autocomplete="new-password" placeholder="Ketik ulang kata sandi">
             </div>
             <div class="user-form-actions">
                 <p>Berikan kata sandi sementara kepada rekan melalui kanal yang aman.</p>
