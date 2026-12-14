@@ -12,7 +12,17 @@
 </head>
 <body>
     <div class="app-shell">
-        <aside class="sidebar">
+        <header class="mobile-header">
+            <button
+                class="mobile-menu-toggle"
+                type="button"
+                aria-label="Buka menu navigasi"
+                aria-expanded="false"
+                aria-controls="app-sidebar"
+                data-mobile-menu-open
+            >
+                <span aria-hidden="true">☰</span>
+            </button>
             <a class="brand" href="{{ route('files.index') }}">
                 <span class="brand-mark">R</span>
                 <span class="brand-copy">
@@ -20,6 +30,27 @@
                     <small>Divisi Operational Control</small>
                 </span>
             </a>
+            <div class="user-avatar">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</div>
+        </header>
+
+        <div class="sidebar-backdrop" data-mobile-menu-backdrop hidden></div>
+
+        <aside class="sidebar" id="app-sidebar">
+            <div class="sidebar-header">
+                <a class="brand" href="{{ route('files.index') }}">
+                    <span class="brand-mark">R</span>
+                    <span class="brand-copy">
+                        <strong>File Sharing</strong>
+                        <small>Divisi Operational Control</small>
+                    </span>
+                </a>
+                <button
+                    class="sidebar-close-button"
+                    type="button"
+                    aria-label="Tutup menu navigasi"
+                    data-mobile-menu-close
+                >×</button>
+            </div>
 
             <div class="workspace-label">WORKSPACE</div>
             <a @class(['nav-link', 'active' => request()->routeIs('files.*')]) href="{{ route('files.index') }}">
@@ -103,6 +134,38 @@
             toast.querySelector('[data-toast-close]')?.addEventListener('click', closeToast);
             window.setTimeout(closeToast, toast.classList.contains('error') ? 8000 : 5000);
         });
+
+        (() => {
+            const sidebar = document.getElementById('app-sidebar');
+            const openBtn = document.querySelector('[data-mobile-menu-open]');
+            const closeBtn = document.querySelector('[data-mobile-menu-close]');
+            const backdrop = document.querySelector('[data-mobile-menu-backdrop]');
+
+            if (!sidebar || !openBtn || !closeBtn || !backdrop) {
+                return;
+            }
+
+            const setMenuOpen = (isOpen) => {
+                sidebar.classList.toggle('is-open', isOpen);
+                backdrop.hidden = !isOpen;
+                openBtn.setAttribute('aria-expanded', String(isOpen));
+                document.body.style.overflow = isOpen ? 'hidden' : '';
+            };
+
+            openBtn.addEventListener('click', () => setMenuOpen(true));
+            closeBtn.addEventListener('click', () => setMenuOpen(false));
+            backdrop.addEventListener('click', () => setMenuOpen(false));
+
+            sidebar.querySelectorAll('.nav-link').forEach((link) => {
+                link.addEventListener('click', () => setMenuOpen(false));
+            });
+
+            window.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && sidebar.classList.contains('is-open')) {
+                    setMenuOpen(false);
+                }
+            });
+        })();
     </script>
 </body>
 </html>
