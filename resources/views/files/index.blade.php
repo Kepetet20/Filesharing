@@ -211,7 +211,7 @@
         <div class="section-heading">
             <div>
                 <h2>{{ $search ? 'Hasil pencarian' : 'Berkas terbaru' }}</h2>
-                <p>{{ $search ? 'Menampilkan berkas dan folder dari seluruh workspace.' : 'File yang tersedia untuk anggota workspace.' }}</p>
+                <p>{{ $search ? 'Menampilkan berkas dan folder dari seluruh workspace.' : ($currentFolder ? 'File yang tersedia di dalam folder ini.' : 'Menampilkan berkas terbaru dari seluruh workspace.') }}</p>
                 @if ($currentFolder && ($folders->isEmpty() || $search))
                     <nav class="folder-navigation" aria-label="Navigasi folder" style="margin-top: 10px;">
                         <a
@@ -275,7 +275,7 @@
                                         <span class="file-type">{{ strtoupper(pathinfo($file->original_name, PATHINFO_EXTENSION) ?: 'FILE') }}</span>
                                         <div style="min-width: 0;">
                                             <span class="file-name-text" title="{{ $file->original_name }}">{{ $file->original_name }}</span>
-                                            @if ($search)
+                                            @if (!$currentFolder || $search)
                                                 <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">
                                                     Lokasi:
                                                     @if ($file->folder)
@@ -429,7 +429,7 @@
                     window.history.replaceState({}, '', targetUrl);
                 } catch (error) {
                     if (error.name !== 'AbortError') {
-                        // Biarkan jika dibatalkan saat mengetik cepat
+                        // Abaikan jika dibatalkan saat mengetik cepat
                     }
                 }
             };

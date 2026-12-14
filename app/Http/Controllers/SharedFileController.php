@@ -46,8 +46,8 @@ class SharedFileController extends Controller
 
         $files = SharedFile::query()
             ->with(['user', 'folder'])
-            ->when($search === '', function (Builder $query) use ($currentFolder): void {
-                $query->where('folder_id', $currentFolder?->id);
+            ->when($search === '' && $currentFolder !== null, function (Builder $query) use ($currentFolder): void {
+                $query->where('folder_id', $currentFolder->id);
             })
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $query) use ($search): void {
