@@ -15,7 +15,7 @@
 
     <section class="user-create-panel">
         <div class="user-create-heading">
-            <div class="upload-symbol">ï¼‹</div>
+            <div class="upload-symbol">＋</div>
             <div>
                 <h2>Tambah anggota</h2>
                 <p>Akun baru langsung bisa masuk dan mengakses berkas bersama.</p>
@@ -42,7 +42,7 @@
             </div>
             <div class="user-form-actions">
                 <p>Berikan kata sandi sementara kepada rekan melalui kanal yang aman.</p>
-                <button class="button button-primary" type="submit">Buat akun <span>â†’</span></button>
+                <button class="button button-primary" type="submit">Buat akun <span>→</span></button>
             </div>
         </form>
     </section>

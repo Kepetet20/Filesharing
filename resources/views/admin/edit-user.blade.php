@@ -10,7 +10,7 @@
             <p class="welcome-title">Perbarui akun anggota</p>
             <p class="welcome-subtitle">Ubah informasi akun atau atur ulang kata sandi.</p>
         </div>
-        <a class="action-button" href="{{ route('admin.users.index') }}">â† Kembali ke anggota</a>
+        <a class="action-button" href="{{ route('admin.users.index') }}">← Kembali ke anggota</a>
     </section>
 
     <section class="user-create-panel edit-user-panel">
@@ -45,7 +45,7 @@
 
             <div class="user-form-actions">
                 <p>Jika kata sandi diubah, berikan kata sandi baru kepada anggota secara pribadi.</p>
-                <button class="button button-primary" type="submit">Simpan perubahan <span>â†’</span></button>
+                <button class="button button-primary" type="submit">Simpan perubahan <span>→</span></button>
             </div>
         </form>
     </section>
