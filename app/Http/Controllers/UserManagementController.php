@@ -6,7 +6,10 @@ use App\Models\User;
 use App\Models\SharedFile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -66,15 +69,32 @@ class UserManagementController extends Controller
         }
 
         $isCurrentUser = $request->user()->is($user);
+        $passwordChanged = ! empty($validated['password']);
+
         $user->name = $validated['name'];
         $user->email = $validated['email'];
         $user->is_admin = $willBeAdmin;
 
-        if (! empty($validated['password'])) {
+        if ($passwordChanged) {
             $user->password = $validated['password'];
+            $user->setRememberToken(Str::random(60));
         }
 
         $user->save();
+
+        if ($passwordChanged) {
+            $currentSessionId = $request->session()->getId();
+
+            DB::table('sessions')
+                ->where('user_id', $user->id)
+                ->when($isCurrentUser, fn ($query) => $query->where('id', '!=', $currentSessionId))
+                ->delete();
+
+            if ($isCurrentUser) {
+                Auth::login($user);
+                $request->session()->regenerate();
+            }
+        }
 
         $destination = $isCurrentUser && ! $willBeAdmin
             ? 'files.index'
@@ -101,6 +121,7 @@ class UserManagementController extends Controller
             }
         }
 
+        DB::table('sessions')->where('user_id', $user->id)->delete();
         $user->delete();
 
         return redirect()->route('admin.users.index')
