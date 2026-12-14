@@ -76,6 +76,21 @@
                 </span>
             </label>
             <input id="folder-files" class="folder-files-input" type="file" webkitdirectory directory multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.png,.jpg,.jpeg,.zip">
+
+            <div id="upload-queue-wrapper" style="display: none; margin-top: 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; padding: 10px 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.85rem; color: #475569;">
+                    <strong id="upload-queue-summary">Antrean berkas</strong>
+                    <button
+                        type="button"
+                        id="clear-queue-button"
+                        style="background: none; border: none; color: #dc2626; font-size: 0.8rem; font-weight: 600; cursor: pointer; padding: 2px 6px;"
+                    >
+                        Hapus semua pilihan
+                    </button>
+                </div>
+                <ul id="upload-queue-list" style="list-style: none; margin: 0; padding: 0; max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></ul>
+            </div>
+
             <div
                 class="upload-progress"
                 id="upload-progress"
@@ -96,11 +111,11 @@
                 <div class="upload-form-actions">
                     <button
                         class="button button-secondary"
-                        id="cancel-upload-button"
+                        id="cancel-all-button"
                         type="button"
                         style="display: none; border-color: #dc2626; color: #dc2626;"
                     >
-                        ✕ Batalkan
+                        ✕ Batalkan semua
                     </button>
                     <label class="button button-secondary folder-picker" id="folder-picker-label" for="folder-files">
                         <span aria-hidden="true">▰</span> Pilih folder
@@ -365,24 +380,28 @@
             const selection = document.getElementById('file-selection');
             const form = dropzone?.closest('form');
             const submitButton = document.getElementById('submit-upload-button');
-            const cancelButton = document.getElementById('cancel-upload-button');
+            const cancelAllButton = document.getElementById('cancel-all-button');
+            const clearQueueButton = document.getElementById('clear-queue-button');
             const folderPickerLabel = document.getElementById('folder-picker-label');
             const progress = document.getElementById('upload-progress');
             const progressBar = document.getElementById('upload-progress-bar');
+            const queueWrapper = document.getElementById('upload-queue-wrapper');
+            const queueList = document.getElementById('upload-queue-list');
+            const queueSummary = document.getElementById('upload-queue-summary');
 
-            if (!dropzone || !input || !folderInput || !selection || !form || !submitButton || !cancelButton || !progress || !progressBar) {
+            if (!dropzone || !input || !folderInput || !selection || !form || !submitButton || !cancelAllButton || !progress || !progressBar || !queueWrapper || !queueList) {
                 return;
             }
 
             const maxFileSize = 20 * 1024 * 1024;
-            const maxUploadSize = 100 * 1024 * 1024;
-            const maxFilesPerBatch = 20;
             const defaultSelectionText = 'Tanpa batas jumlah berkas · dikirim bertahap · 20 MB per berkas.';
             const recoveryKey = 'shared-file-upload-recovery';
-            let selectedRelativePaths = [];
+            let queueItems = [];
+            let activeItem = null;
             let activeRequest = null;
             let isUploading = false;
-            let isCancelled = false;
+            let lastRedirectUrl = null;
+            let itemIdCounter = 1;
 
             const formatSize = (bytes) => {
                 if (bytes >= 1048576) {
@@ -392,13 +411,20 @@
                 return `${Math.max(1, Math.round(bytes / 1024))} KB`;
             };
 
+            const syncInputFiles = () => {
+                const transfer = new DataTransfer();
+                queueItems.forEach((item) => transfer.items.add(item.file));
+                input.files = transfer.files;
+            };
+
             const setUploadingState = (uploading) => {
                 isUploading = uploading;
                 submitButton.disabled = uploading;
                 submitButton.style.display = uploading ? 'none' : '';
                 input.disabled = uploading;
                 folderInput.disabled = uploading;
-                cancelButton.style.display = uploading ? 'inline-flex' : 'none';
+                cancelAllButton.style.display = uploading ? 'inline-flex' : 'none';
+                clearQueueButton.style.display = uploading ? 'none' : '';
                 if (folderPickerLabel) {
                     folderPickerLabel.style.display = uploading ? 'none' : '';
                 }
@@ -413,68 +439,156 @@
                 }
             }
 
+            const renderQueue = () => {
+                queueList.innerHTML = '';
+
+                if (queueItems.length === 0) {
+                    queueWrapper.style.display = 'none';
+                    return;
+                }
+
+                queueWrapper.style.display = 'block';
+                const activeCount = queueItems.filter((i) => i.status !== 'cancelled').length;
+                queueSummary.textContent = `Daftar berkas (${activeCount} berkas)`;
+
+                queueItems.forEach((item) => {
+                    const li = document.createElement('li');
+                    li.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; font-size: 0.85rem;';
+
+                    const infoWrap = document.createElement('div');
+                    infoWrap.style.cssText = 'min-width: 0; flex: 1;';
+
+                    const nameEl = document.createElement('div');
+                    nameEl.style.cssText = 'font-weight: 500; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+                    if (item.status === 'cancelled') {
+                        nameEl.style.textDecoration = 'line-through';
+                        nameEl.style.color = '#94a3b8';
+                    }
+                    nameEl.title = item.path;
+                    nameEl.textContent = item.path;
+
+                    const statusEl = document.createElement('div');
+                    statusEl.style.cssText = 'font-size: 0.78rem; margin-top: 2px;';
+
+                    if (item.status === 'pending') {
+                        statusEl.style.color = '#64748b';
+                        statusEl.textContent = `${formatSize(item.file.size)} · Menunggu`;
+                    } else if (item.status === 'uploading') {
+                        statusEl.style.color = '#0284c7';
+                        statusEl.style.fontWeight = '600';
+                        statusEl.textContent = `Mengunggah ${item.progress}% (${formatSize(item.loaded)} / ${formatSize(item.file.size)})`;
+                    } else if (item.status === 'done') {
+                        statusEl.style.color = '#16a34a';
+                        statusEl.style.fontWeight = '600';
+                        statusEl.textContent = `✓ Selesai (${formatSize(item.file.size)})`;
+                    } else if (item.status === 'cancelled') {
+                        statusEl.style.color = '#dc2626';
+                        statusEl.textContent = '✕ Dibatalkan';
+                    } else if (item.status === 'error') {
+                        statusEl.style.color = '#dc2626';
+                        statusEl.textContent = `Gagal: ${item.errorMessage || 'Terjadi kesalahan'}`;
+                    }
+
+                    infoWrap.appendChild(nameEl);
+                    infoWrap.appendChild(statusEl);
+                    li.appendChild(infoWrap);
+
+                    if (item.status === 'pending' || item.status === 'uploading' || item.status === 'error') {
+                        const removeBtn = document.createElement('button');
+                        removeBtn.type = 'button';
+                        removeBtn.title = item.status === 'uploading' ? 'Batalkan berkas ini' : 'Hapus dari antrean';
+                        removeBtn.textContent = '✕';
+                        removeBtn.style.cssText = 'background: #fee2e2; border: none; color: #dc2626; border-radius: 6px; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.78rem; font-weight: 700; flex-shrink: 0;';
+
+                        removeBtn.addEventListener('click', () => {
+                            if (!isUploading) {
+                                queueItems = queueItems.filter((i) => i.id !== item.id);
+                                syncInputFiles();
+                                updateSelection();
+                            } else if (item.status === 'uploading' && activeItem && activeItem.id === item.id) {
+                                item.status = 'cancelled';
+                                renderQueue();
+                                if (activeRequest) {
+                                    activeRequest.abort();
+                                }
+                            } else if (item.status === 'pending') {
+                                item.status = 'cancelled';
+                                renderQueue();
+                                updateOverallProgress();
+                            }
+                        });
+
+                        li.appendChild(removeBtn);
+                    }
+
+                    queueList.appendChild(li);
+                });
+            };
+
             const updateSelection = () => {
-                const files = Array.from(input.files);
-                const count = files.length;
-                const oversizedFile = files.find((file) => file.size > maxFileSize);
-                const error = oversizedFile ? `${oversizedFile.name} melebihi batas 20 MB.` : '';
-                const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+                const count = queueItems.length;
+                const oversizedFile = queueItems.find((item) => item.file.size > maxFileSize);
+                const error = oversizedFile ? `${oversizedFile.file.name} melebihi batas 20 MB.` : '';
+                const totalBytes = queueItems.reduce((sum, item) => sum + item.file.size, 0);
 
                 input.setCustomValidity(error);
                 selection.classList.toggle('upload-error', Boolean(error));
                 selection.textContent = error || (count === 0
                     ? defaultSelectionText
                     : count === 1
-                        ? `${files[0].name} (${formatSize(files[0].size)})`
-                        : `${count} berkas dipilih · Total ${formatSize(totalBytes)}`);
+                        ? `${queueItems[0].file.name} (${formatSize(queueItems[0].file.size)})`
+                        : `${count} berkas siap diunggah · Total ${formatSize(totalBytes)}`);
+
+                renderQueue();
             };
 
-            const buildUploadBatches = (files, relativePaths) => {
-                const batches = [];
-                let batch = { files: [], paths: [], size: 0 };
+            const addFilesToQueue = (files, relativePaths, replace = false) => {
+                const newItems = files.map((file, index) => ({
+                    id: itemIdCounter++,
+                    file,
+                    path: relativePaths[index] || file.webkitRelativePath || file.name,
+                    status: 'pending',
+                    progress: 0,
+                    loaded: 0,
+                    errorMessage: '',
+                }));
 
-                files.forEach((file, index) => {
-                    if (
-                        batch.files.length === maxFilesPerBatch
-                        || (batch.files.length > 0 && batch.size + file.size > maxUploadSize)
-                    ) {
-                        batches.push(batch);
-                        batch = { files: [], paths: [], size: 0 };
-                    }
-
-                    batch.files.push(file);
-                    batch.paths.push(relativePaths[index]);
-                    batch.size += file.size;
-                });
-
-                if (batch.files.length > 0) {
-                    batches.push(batch);
-                }
-
-                return batches;
-            };
-
-            const setSelectedFiles = (files, relativePaths) => {
-                const transfer = new DataTransfer();
-
-                files.forEach((file) => transfer.items.add(file));
-                input.files = transfer.files;
-                selectedRelativePaths = relativePaths;
+                queueItems = replace ? newItems : [...queueItems, ...newItems];
+                syncInputFiles();
                 updateSelection();
             };
+
+            clearQueueButton.addEventListener('click', () => {
+                if (isUploading) {
+                    return;
+                }
+                queueItems = [];
+                input.value = '';
+                folderInput.value = '';
+                updateSelection();
+            });
 
             input.addEventListener('change', () => {
-                selectedRelativePaths = Array.from(input.files)
-                    .map((file) => file.webkitRelativePath || file.name);
-                updateSelection();
+                const files = Array.from(input.files);
+                if (files.length === 0) {
+                    return;
+                }
+                addFilesToQueue(
+                    files,
+                    files.map((file) => file.webkitRelativePath || file.name),
+                    true,
+                );
             });
 
             folderInput.addEventListener('change', () => {
                 const files = Array.from(folderInput.files);
-
-                setSelectedFiles(
+                if (files.length === 0) {
+                    return;
+                }
+                addFilesToQueue(
                     files,
                     files.map((file) => file.webkitRelativePath || file.name),
+                    true,
                 );
             });
 
@@ -553,9 +667,10 @@
                             droppedFiles.push(...await readDroppedEntry(entry));
                         }
 
-                        setSelectedFiles(
+                        addFilesToQueue(
                             droppedFiles.map((item) => item.file),
                             droppedFiles.map((item) => item.path),
+                            true,
                         );
                     } catch {
                         selection.classList.add('upload-error');
@@ -567,29 +682,54 @@
 
                 if (event.dataTransfer.files.length > 0) {
                     const files = Array.from(event.dataTransfer.files);
-                    setSelectedFiles(
+                    addFilesToQueue(
                         files,
                         files.map((file) => file.webkitRelativePath || file.name),
+                        true,
                     );
                 }
             });
 
-            cancelButton.addEventListener('click', () => {
+            const updateOverallProgress = () => {
+                const validItems = queueItems.filter((i) => i.status !== 'cancelled');
+                const totalBytes = validItems.reduce((sum, i) => sum + i.file.size, 0);
+                const uploadedBytes = validItems.reduce((sum, i) => {
+                    if (i.status === 'done') {
+                        return sum + i.file.size;
+                    }
+                    if (i.status === 'uploading') {
+                        return sum + i.loaded;
+                    }
+                    return sum;
+                }, 0);
+
+                const percent = totalBytes === 0 ? 100 : Math.min(100, Math.round((uploadedBytes / totalBytes) * 100));
+                progress.setAttribute('aria-valuenow', String(percent));
+                progressBar.style.width = `${percent}%`;
+                selection.textContent = `Mengunggah antrean · ${percent}% (${formatSize(uploadedBytes)} / ${formatSize(totalBytes)})`;
+            };
+
+            cancelAllButton.addEventListener('click', () => {
                 if (!isUploading) {
                     return;
                 }
 
-                isCancelled = true;
+                queueItems.forEach((item) => {
+                    if (item.status === 'pending' || item.status === 'uploading') {
+                        item.status = 'cancelled';
+                    }
+                });
+                renderQueue();
+
                 if (activeRequest) {
                     activeRequest.abort();
-                    activeRequest = null;
                 }
             });
 
             form.addEventListener('submit', (event) => {
                 updateSelection();
 
-                if (!form.checkValidity()) {
+                if (!form.checkValidity() || queueItems.length === 0) {
                     event.preventDefault();
                     form.reportValidity();
 
@@ -597,30 +737,53 @@
                 }
 
                 event.preventDefault();
-                isCancelled = false;
                 setUploadingState(true);
                 progress.hidden = false;
                 progress.setAttribute('aria-valuenow', '0');
                 progressBar.style.width = '0%';
                 selection.classList.remove('upload-error');
+                lastRedirectUrl = null;
 
-                const files = Array.from(input.files);
-                const relativePaths = selectedRelativePaths.length === files.length
-                    ? selectedRelativePaths
-                    : files.map((file) => file.webkitRelativePath || file.name);
-                const batches = buildUploadBatches(files, relativePaths);
-                const totalSize = files.reduce((total, file) => total + file.size, 0);
-                let completedSize = 0;
-                let completedFiles = 0;
-                let batchIndex = 0;
+                const processNextItem = () => {
+                    const nextItem = queueItems.find((i) => i.status === 'pending');
 
-                const uploadNextBatch = () => {
-                    if (isCancelled) {
+                    if (!nextItem) {
+                        activeItem = null;
+                        activeRequest = null;
+                        setUploadingState(false);
+
+                        const doneCount = queueItems.filter((i) => i.status === 'done').length;
+                        const cancelledCount = queueItems.filter((i) => i.status === 'cancelled').length;
+                        const errorCount = queueItems.filter((i) => i.status === 'error').length;
+
+                        if (doneCount > 0 && cancelledCount === 0 && errorCount === 0 && lastRedirectUrl) {
+                            selection.textContent = `${doneCount} berkas selesai diunggah. Memuat ulang...`;
+                            progress.setAttribute('aria-valuenow', '100');
+                            progressBar.style.width = '100%';
+                            window.location.assign(lastRedirectUrl);
+                            return;
+                        }
+
+                        progress.hidden = true;
+                        if (doneCount > 0) {
+                            selection.classList.remove('upload-error');
+                            selection.textContent = `${doneCount} berkas tersimpan${cancelledCount > 0 ? `, ${cancelledCount} dibatalkan` : ''}. Memperbarui daftar...`;
+                            window.setTimeout(() => window.location.reload(), 1200);
+                        } else {
+                            selection.classList.add('upload-error');
+                            selection.textContent = cancelledCount > 0
+                                ? 'Semua unggahan dibatalkan.'
+                                : 'Unggahan gagal. Periksa daftar berkas di atas.';
+                        }
                         return;
                     }
 
-                    const batch = batches[batchIndex];
-                    selection.textContent = `Menyiapkan bagian ${batchIndex + 1} dari ${batches.length}...`;
+                    activeItem = nextItem;
+                    nextItem.status = 'uploading';
+                    nextItem.progress = 0;
+                    nextItem.loaded = 0;
+                    renderQueue();
+                    updateOverallProgress();
 
                     const request = new XMLHttpRequest();
                     activeRequest = request;
@@ -628,112 +791,81 @@
                     request.setRequestHeader('Accept', 'application/json');
 
                     request.upload.addEventListener('progress', (progressEvent) => {
-                        if (isCancelled) {
+                        if (nextItem.status !== 'uploading' || !progressEvent.lengthComputable) {
                             return;
                         }
 
-                        if (!progressEvent.lengthComputable) {
-                            selection.textContent = `Mengunggah bagian ${batchIndex + 1} dari ${batches.length}...`;
-
-                            return;
-                        }
-
-                        const batchProgress = Math.min(progressEvent.loaded / progressEvent.total, 1);
-                        const uploadedSize = completedSize + (batch.size * batchProgress);
-                        const percent = totalSize === 0
-                            ? 100
-                            : Math.round((uploadedSize / totalSize) * 100);
-                        progress.setAttribute('aria-valuenow', String(percent));
-                        progressBar.style.width = `${percent}%`;
-                        selection.textContent = `Mengunggah (${batchIndex + 1}/${batches.length}) · ${percent}% (${formatSize(uploadedSize)} / ${formatSize(totalSize)})`;
+                        nextItem.loaded = Math.min(progressEvent.loaded, nextItem.file.size);
+                        nextItem.progress = Math.min(100, Math.round((progressEvent.loaded / progressEvent.total) * 100));
+                        renderQueue();
+                        updateOverallProgress();
                     });
 
                     request.addEventListener('abort', () => {
                         activeRequest = null;
-                        setUploadingState(false);
-                        progress.hidden = true;
-                        progress.setAttribute('aria-valuenow', '0');
-                        progressBar.style.width = '0%';
-                        selection.classList.add('upload-error');
-                        selection.textContent = completedFiles > 0
-                            ? `Unggahan dibatalkan (${completedFiles} berkas dari bagian sebelumnya sudah tersimpan).`
-                            : 'Unggahan dibatalkan.';
+                        activeItem = null;
+                        nextItem.status = 'cancelled';
+                        renderQueue();
+                        processNextItem();
                     });
 
                     request.addEventListener('load', () => {
                         activeRequest = null;
+                        activeItem = null;
 
-                        if (isCancelled) {
+                        if (nextItem.status === 'cancelled') {
+                            processNextItem();
                             return;
                         }
 
                         if (request.status >= 200 && request.status < 300) {
                             const response = JSON.parse(request.responseText);
-
-                            if (!response.redirect) {
-                                setUploadingState(false);
-                                selection.classList.add('upload-error');
-                                selection.textContent = 'Respons server tidak valid. Silakan coba lagi.';
-
-                                return;
+                            if (response.redirect) {
+                                lastRedirectUrl = response.redirect;
                             }
-
-                            completedSize += batch.size;
-                            completedFiles += batch.files.length;
-                            batchIndex++;
-
-                            if (batchIndex < batches.length) {
-                                uploadNextBatch();
-
-                                return;
-                            }
-
-                            cancelButton.style.display = 'none';
-                            selection.textContent = `${completedFiles} berkas selesai diunggah. Membuka folder...`;
-                            progress.setAttribute('aria-valuenow', '100');
-                            progressBar.style.width = '100%';
-                            window.location.assign(response.redirect);
-
+                            nextItem.status = 'done';
+                            nextItem.progress = 100;
+                            nextItem.loaded = nextItem.file.size;
+                            renderQueue();
+                            updateOverallProgress();
+                            processNextItem();
                             return;
                         }
 
-                        setUploadingState(false);
-                        selection.classList.add('upload-error');
+                        nextItem.status = 'error';
                         if (request.status === 422) {
                             const response = JSON.parse(request.responseText);
-                            selection.textContent = Object.values(response.errors || {}).flat()[0]
-                                || 'Berkas tidak memenuhi aturan unggah.';
+                            nextItem.errorMessage = Object.values(response.errors || {}).flat()[0] || 'Tidak valid';
                         } else {
-                            selection.textContent = request.status === 413
-                                ? 'Bagian unggahan terlalu besar untuk batas server.'
-                                : `Unggah gagal pada bagian ${batchIndex + 1} (HTTP ${request.status}).`;
+                            nextItem.errorMessage = `HTTP ${request.status}`;
                         }
+                        renderQueue();
+                        processNextItem();
                     });
 
                     request.addEventListener('error', () => {
                         activeRequest = null;
+                        activeItem = null;
 
-                        if (isCancelled) {
+                        if (nextItem.status === 'cancelled') {
+                            processNextItem();
                             return;
                         }
 
-                        setUploadingState(false);
-                        selection.classList.add('upload-error');
-                        selection.textContent = 'Koneksi terputus. Memeriksa berkas yang sudah tersimpan...';
-                        sessionStorage.setItem(recoveryKey, '1');
-                        window.setTimeout(() => window.location.reload(), 1200);
+                        nextItem.status = 'error';
+                        nextItem.errorMessage = 'Koneksi terputus';
+                        renderQueue();
+                        processNextItem();
                     });
 
                     const formData = new FormData(form);
                     formData.delete('files[]');
-                    batch.files.forEach((file, index) => {
-                        formData.append('files[]', file, file.name);
-                        formData.append('relative_paths[]', batch.paths[index]);
-                    });
+                    formData.append('files[]', nextItem.file, nextItem.file.name);
+                    formData.append('relative_paths[]', nextItem.path);
                     request.send(formData);
                 };
 
-                uploadNextBatch();
+                processNextItem();
             });
         })();
     </script>
