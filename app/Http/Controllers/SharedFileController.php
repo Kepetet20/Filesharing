@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -44,25 +45,32 @@ class SharedFileController extends Controller
             $ancestor = $ancestor->parent;
         }
 
-        $files = SharedFile::query()
-            ->with(['user', 'folder'])
-            ->when($search === '' && $currentFolder !== null, function (Builder $query) use ($currentFolder): void {
-                $query->where('folder_id', $currentFolder->id);
-            })
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $query->where(function (Builder $query) use ($search): void {
-                    $query->where('original_name', 'like', "%{$search}%")
-                        ->orWhereHas('user', function (Builder $query) use ($search): void {
-                            $query->where('name', 'like', "%{$search}%");
-                        })
-                        ->orWhereHas('folder', function (Builder $query) use ($search): void {
-                            $query->where('name', 'like', "%{$search}%");
-                        });
-                });
-            })
-            ->latest()
-            ->paginate(12)
-            ->withQueryString();
+        if ($search === '' && $currentFolder === null) {
+            $files = new LengthAwarePaginator([], 0, 12, 1, [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]);
+        } else {
+            $files = SharedFile::query()
+                ->with(['user', 'folder'])
+                ->when($search === '' && $currentFolder !== null, function (Builder $query) use ($currentFolder): void {
+                    $query->where('folder_id', $currentFolder->id);
+                })
+                ->when($search !== '', function (Builder $query) use ($search): void {
+                    $query->where(function (Builder $query) use ($search): void {
+                        $query->where('original_name', 'like', "%{$search}%")
+                            ->orWhereHas('user', function (Builder $query) use ($search): void {
+                                $query->where('name', 'like', "%{$search}%");
+                            })
+                            ->orWhereHas('folder', function (Builder $query) use ($search): void {
+                                $query->where('name', 'like', "%{$search}%");
+                            });
+                    });
+                })
+                ->latest()
+                ->paginate(12)
+                ->withQueryString();
+        }
 
         $folders = SharedFolder::query()
             ->withCount(['children', 'files'])

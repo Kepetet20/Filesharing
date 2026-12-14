@@ -210,8 +210,8 @@
     <section class="files-section">
         <div class="section-heading">
             <div>
-                <h2>{{ $search ? 'Hasil pencarian' : 'Berkas terbaru' }}</h2>
-                <p>{{ $search ? 'Menampilkan berkas dan folder dari seluruh workspace.' : ($currentFolder ? 'File yang tersedia di dalam folder ini.' : 'Menampilkan berkas terbaru dari seluruh workspace.') }}</p>
+                <h2>{{ $currentFolder && !$search ? 'Berkas dalam folder' : 'Search dokumen' }}</h2>
+                <p>{{ $search ? 'Menampilkan hasil pencarian dari seluruh workspace.' : ($currentFolder ? 'File yang tersedia di dalam folder ini.' : 'Ketik nama dokumen, folder, atau pengunggah untuk mencari di seluruh workspace.') }}</p>
                 @if ($currentFolder && ($folders->isEmpty() || $search))
                     <nav class="folder-navigation" aria-label="Navigasi folder" style="margin-top: 10px;">
                         <a
@@ -256,89 +256,97 @@
         </div>
 
         <div id="live-search-results">
-            <div class="file-table-wrap">
-                <table class="file-table">
-                    <thead>
-                        <tr>
-                            <th>Nama berkas</th>
-                            <th>Diunggah oleh</th>
-                            <th>Ukuran</th>
-                            <th>Tanggal</th>
-                            <th><span class="sr-only">Aksi</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($files as $file)
+            @if ($search === '' && $currentFolder === null)
+                <div class="empty-state" style="padding: 36px 20px; border: 1px dashed #cbd5e1; border-radius: 12px; background: #f8fafc;">
+                    <div class="empty-icon">⌕</div>
+                    <strong>Cari dokumen di seluruh folder</strong>
+                    <p>Mulai ketik kata kunci di kotak pencarian atas untuk menampilkan dokumen yang kamu cari secara otomatis.</p>
+                </div>
+            @else
+                <div class="file-table-wrap">
+                    <table class="file-table">
+                        <thead>
                             <tr>
-                                <td>
-                                    <div class="file-name-cell">
-                                        <span class="file-type">{{ strtoupper(pathinfo($file->original_name, PATHINFO_EXTENSION) ?: 'FILE') }}</span>
-                                        <div style="min-width: 0;">
-                                            <span class="file-name-text" title="{{ $file->original_name }}">{{ $file->original_name }}</span>
-                                            @if (!$currentFolder || $search)
-                                                <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">
-                                                    Lokasi:
-                                                    @if ($file->folder)
-                                                        <a href="{{ route('files.index', ['folder' => $file->folder->id]) }}" style="color: #0284c7; text-decoration: none; font-weight: 500;">
-                                                            ▰ {{ $file->folder->name }}
-                                                        </a>
-                                                    @else
-                                                        <span>Semua file (Utama)</span>
-                                                    @endif
-                                                </div>
+                                <th>Nama berkas</th>
+                                <th>Diunggah oleh</th>
+                                <th>Ukuran</th>
+                                <th>Tanggal</th>
+                                <th><span class="sr-only">Aksi</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($files as $file)
+                                <tr>
+                                    <td>
+                                        <div class="file-name-cell">
+                                            <span class="file-type">{{ strtoupper(pathinfo($file->original_name, PATHINFO_EXTENSION) ?: 'FILE') }}</span>
+                                            <div style="min-width: 0;">
+                                                <span class="file-name-text" title="{{ $file->original_name }}">{{ $file->original_name }}</span>
+                                                @if ($search)
+                                                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">
+                                                        Lokasi:
+                                                        @if ($file->folder)
+                                                            <a href="{{ route('files.index', ['folder' => $file->folder->id]) }}" style="color: #0284c7; text-decoration: none; font-weight: 500;">
+                                                                ▰ {{ $file->folder->name }}
+                                                            </a>
+                                                        @else
+                                                            <span>Semua file (Utama)</span>
+                                                        @endif
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="member-cell">
+                                            <span class="member-avatar">{{ mb_strtoupper(mb_substr($file->user->name, 0, 1)) }}</span>
+                                            {{ $file->user->name }}
+                                        </div>
+                                    </td>
+                                    <td class="muted-cell">
+                                        {{ $file->size >= 1048576 ? number_format($file->size / 1048576, 1).' MB' : number_format($file->size / 1024, 0).' KB' }}
+                                    </td>
+                                    <td class="muted-cell">{{ $file->created_at->format('d M Y') }}</td>
+                                    <td>
+                                        <div class="file-actions">
+                                            @if ($file->isPreviewable())
+                                                <a
+                                                    class="action-button preview-action"
+                                                    href="{{ route('files.preview', ['sharedFile' => $file] + ($currentFolder ? ['folder' => $currentFolder->id] : [])) }}"
+                                                >Lihat</a>
+                                            @endif
+                                            <a class="action-button download-action" href="{{ route('files.download', $file) }}">Unduh <span>↓</span></a>
+                                            @if ($file->user_id === auth()->id() || auth()->user()->is_admin)
+                                                <a class="action-button" href="{{ route('files.share', $file) }}">Bagikan</a>
+                                            @endif
+                                            @if ($file->user_id === auth()->id() || auth()->user()->is_admin)
+                                                <form method="POST" action="{{ route('files.destroy', $file) }}" onsubmit="return confirm('Hapus berkas ini dari workspace?')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button class="action-button delete-action" type="submit" aria-label="Hapus {{ $file->original_name }}">Hapus</button>
+                                                </form>
                                             @endif
                                         </div>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="member-cell">
-                                        <span class="member-avatar">{{ mb_strtoupper(mb_substr($file->user->name, 0, 1)) }}</span>
-                                        {{ $file->user->name }}
-                                    </div>
-                                </td>
-                                <td class="muted-cell">
-                                    {{ $file->size >= 1048576 ? number_format($file->size / 1048576, 1).' MB' : number_format($file->size / 1024, 0).' KB' }}
-                                </td>
-                                <td class="muted-cell">{{ $file->created_at->format('d M Y') }}</td>
-                                <td>
-                                    <div class="file-actions">
-                                        @if ($file->isPreviewable())
-                                            <a
-                                                class="action-button preview-action"
-                                                href="{{ route('files.preview', ['sharedFile' => $file] + ($currentFolder ? ['folder' => $currentFolder->id] : [])) }}"
-                                            >Lihat</a>
-                                        @endif
-                                        <a class="action-button download-action" href="{{ route('files.download', $file) }}">Unduh <span>↓</span></a>
-                                        @if ($file->user_id === auth()->id() || auth()->user()->is_admin)
-                                            <a class="action-button" href="{{ route('files.share', $file) }}">Bagikan</a>
-                                        @endif
-                                        @if ($file->user_id === auth()->id() || auth()->user()->is_admin)
-                                            <form method="POST" action="{{ route('files.destroy', $file) }}" onsubmit="return confirm('Hapus berkas ini dari workspace?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button class="action-button delete-action" type="submit" aria-label="Hapus {{ $file->original_name }}">Hapus</button>
-                                            </form>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5">
-                                    <div class="empty-state">
-                                        <div class="empty-icon">▤</div>
-                                        <strong>{{ $search ? 'Berkas tidak ditemukan' : 'Belum ada berkas' }}</strong>
-                                        <p>{{ $search ? 'Coba kata kunci lain.' : 'Unggah berkas pertama untuk mulai berbagi dengan tim.' }}</p>
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5">
+                                        <div class="empty-state">
+                                            <div class="empty-icon">▤</div>
+                                            <strong>{{ $search ? 'Dokumen tidak ditemukan' : 'Belum ada berkas' }}</strong>
+                                            <p>{{ $search ? 'Coba kata kunci lain.' : 'Unggah berkas pertama untuk mulai berbagi dengan tim.' }}</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
 
-            @if ($files->hasPages())
-                <div class="pagination-wrap">{{ $files->links() }}</div>
+                @if ($files->hasPages())
+                    <div class="pagination-wrap">{{ $files->links() }}</div>
+                @endif
             @endif
         </div>
     </section>
