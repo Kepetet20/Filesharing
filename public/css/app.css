@@ -394,3 +394,21 @@ a { color: inherit; text-decoration: none; }
     .file-hint { font-size: 8px; }
     .login-card { padding: 30px 24px 25px; }
 }
+
+/* Fix mobile drawer & desktop close button */
+.mobile-header, .sidebar-close-button, .sidebar-backdrop { display: none !important; }
+.sidebar-header { display: flex; align-items: center; justify-content: space-between; }
+
+@media (max-width: 760px) {
+    .mobile-header { position: sticky !important; top: 0 !important; z-index: 20 !important; display: flex !important; height: 60px !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important; padding: 0 16px !important; background: #fff !important; border-bottom: 1px solid #e9eef1 !important; }
+    .mobile-menu-toggle { display: grid !important; width: 36px !important; height: 36px !important; flex: 0 0 auto !important; place-items: center !important; border: 1px solid #e1e9e6 !important; border-radius: 9px !important; background: #f8fbfa !important; color: #172b3a !important; cursor: pointer !important; font-size: 18px !important; }
+    .mobile-header .brand { margin-right: auto !important; padding: 0 !important; }
+    .sidebar-backdrop { position: fixed !important; inset: 0 !important; z-index: 90 !important; display: block !important; background: rgba(23, 43, 58, 0.45) !important; }
+    .sidebar-backdrop[hidden] { display: none !important; }
+    .sidebar { position: fixed !important; inset: 0 auto 0 0 !important; z-index: 100 !important; display: flex !important; width: min(275px, 82vw) !important; height: 100dvh !important; flex-direction: column !important; justify-content: flex-start !important; padding: 20px 18px 18px !important; background: #fff !important; border-right: 1px solid #e9eef1 !important; transform: translateX(-105%) !important; transition: transform 0.22s ease !important; }
+    .sidebar.is-open { transform: translateX(0) !important; }
+    .sidebar .workspace-label, .sidebar .nav-link, .sidebar .user-meta, .sidebar .sidebar-footer form { display: flex !important; }
+    .sidebar .sidebar-note { display: block !important; margin-top: auto !important; }
+    .sidebar .sidebar-footer { display: flex !important; margin-top: 17px !important; padding: 15px 3px 0 !important; border-top: 1px solid #e9eef1 !important; }
+    .sidebar-close-button { display: grid !important; width: 32px !important; height: 32px !important; place-items: center !important; border: 1px solid #e9eef1 !important; border-radius: 8px !important; background: #f8fbfa !important; color: #63727e !important; cursor: pointer !important; font-size: 20px !important; }
+}
