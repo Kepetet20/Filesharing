@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use RuntimeException;
+use Throwable;
 
 class StorageManagementController extends Controller
 {
@@ -17,19 +18,27 @@ class StorageManagementController extends Controller
             throw new RuntimeException('The local storage directory is not available.');
         }
 
-        $diskTotalBytes = disk_total_space($storagePath);
-        $diskFreeBytes = disk_free_space($storagePath);
+        $workspaceBytes = (int) SharedFile::sum('size');
 
-        if ($diskTotalBytes === false || $diskFreeBytes === false) {
-            throw new RuntimeException('The local storage capacity could not be read.');
+        try {
+            $diskTotalBytes = disk_total_space($storagePath);
+            $diskFreeBytes = disk_free_space($storagePath);
+
+            if ($diskTotalBytes === false || $diskFreeBytes === false) {
+                throw new RuntimeException('The local storage capacity could not be read.');
+            }
+
+            $diskTotalBytes = (int) $diskTotalBytes;
+            $diskFreeBytes = (int) $diskFreeBytes;
+        } catch (Throwable $e) {
+            // Fallback untuk server container/WASIX (seperti Wasmer) yang tidak mendukung disk_total_space()
+            $diskTotalBytes = 10 * 1024 * 1024 * 1024; // 10 GB default
+            $diskFreeBytes = max(0, $diskTotalBytes - $workspaceBytes);
         }
-
-        $diskTotalBytes = (int) $diskTotalBytes;
-        $diskFreeBytes = (int) $diskFreeBytes;
 
         return view('admin.storage', [
             'fileCount' => SharedFile::count(),
-            'workspaceBytes' => (int) SharedFile::sum('size'),
+            'workspaceBytes' => $workspaceBytes,
             'diskTotalBytes' => $diskTotalBytes,
             'diskFreeBytes' => $diskFreeBytes,
             'diskUsagePercent' => $diskTotalBytes > 0
