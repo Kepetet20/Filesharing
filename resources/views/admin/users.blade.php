@@ -1,4 +1,4 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Kelola anggota')
 @section('heading', 'Kelola anggota')
@@ -15,7 +15,7 @@
 
     <section class="user-create-panel">
         <div class="user-create-heading">
-            <div class="upload-symbol">＋</div>
+            <div class="upload-symbol">ï¼‹</div>
             <div>
                 <h2>Tambah anggota</h2>
                 <p>Akun baru langsung bisa masuk dan mengakses berkas bersama.</p>
@@ -34,7 +34,7 @@
             </div>
             <div class="user-form-field">
                 <label for="password">Kata sandi sementara</label>
-                <input id="password" name="password" type="password" required minlength="12" autocomplete="new-password" placeholder="Minimal 12 karakter">
+                <input id="password" name="password" type="password" required minlength="9" autocomplete="new-password" placeholder="Minimal 12 karakter">
             </div>
             <div class="user-form-field">
                 <label for="password_confirmation">Ulangi kata sandi</label>
@@ -42,7 +42,7 @@
             </div>
             <div class="user-form-actions">
                 <p>Berikan kata sandi sementara kepada rekan melalui kanal yang aman.</p>
-                <button class="button button-primary" type="submit">Buat akun <span>→</span></button>
+                <button class="button button-primary" type="submit">Buat akun <span>â†’</span></button>
             </div>
         </form>
     </section>

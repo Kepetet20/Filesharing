@@ -1,4 +1,4 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Edit anggota')
 @section('heading', 'Edit anggota')
@@ -10,7 +10,7 @@
             <p class="welcome-title">Perbarui akun anggota</p>
             <p class="welcome-subtitle">Ubah informasi akun atau atur ulang kata sandi.</p>
         </div>
-        <a class="action-button" href="{{ route('admin.users.index') }}">← Kembali ke anggota</a>
+        <a class="action-button" href="{{ route('admin.users.index') }}">â† Kembali ke anggota</a>
     </section>
 
     <section class="user-create-panel edit-user-panel">
@@ -32,7 +32,7 @@
             </div>
             <div class="user-form-field">
                 <label for="password_confirmation">Ulangi kata sandi baru</label>
-                <input id="password_confirmation" name="password_confirmation" type="password" minlength="12" autocomplete="new-password" placeholder="Ketik ulang kata sandi baru">
+                <input id="password_confirmation" name="password_confirmation" type="password" minlength="9" autocomplete="new-password" placeholder="Ketik ulang kata sandi baru">
             </div>
 
             <label class="admin-checkbox">
@@ -45,7 +45,7 @@
 
             <div class="user-form-actions">
                 <p>Jika kata sandi diubah, berikan kata sandi baru kepada anggota secara pribadi.</p>
-                <button class="button button-primary" type="submit">Simpan perubahan <span>→</span></button>
+                <button class="button button-primary" type="submit">Simpan perubahan <span>â†’</span></button>
             </div>
         </form>
     </section>
