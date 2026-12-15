@@ -18,11 +18,11 @@
         <form method="POST" action="{{ route('login.store') }}" class="login-form">
             @csrf
             <label for="email">Email</label>
-            <input id="email" class="login-input" name="email" type="email" value="{{ old('email') }}" placeholder="nama@perusahaan.co.id" required autofocus autocomplete="username">
+            <input id="email" class="login-field-control" name="email" type="email" value="{{ old('email') }}" placeholder="nama@perusahaan.co.id" required autofocus autocomplete="username">
 
             <label for="password">Password</label>
-            <div class="login-password-wrap">
-                <input id="password" class="login-input login-input--password" name="password" type="password" placeholder="Masukkan kata sandi" required autocomplete="current-password">
+            <div class="login-password-box">
+                <input id="password" class="login-password-input" name="password" type="password" placeholder="Masukkan kata sandi" required autocomplete="current-password">
                 <button type="button" class="password-toggle" id="togglePassword" aria-label="Tampilkan atau sembunyikan password" aria-pressed="false">
                     <svg id="eyeOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
