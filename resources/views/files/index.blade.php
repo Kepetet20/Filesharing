@@ -590,8 +590,8 @@
             const recoveryKey = 'shared-file-upload-recovery';
             let queueItems = [];
             let isUploading = false;
-            let activeBatchId = null;
             let itemIdCounter = Date.now();
+            const directControllers = new Map();
 
             const formatSize = (bytes) => {
                 if (bytes >= 1048576) {
@@ -698,13 +698,7 @@
                             } else if (item.status === 'uploading') {
                                 item.status = 'cancelled';
                                 renderQueue();
-                                navigator.serviceWorker.ready.then((registration) => {
-                                    registration.active?.postMessage({
-                                        type: 'UPLOAD_CANCEL_ITEM',
-                                        batchId: activeBatchId,
-                                        itemId: item.id,
-                                    });
-                                });
+                                directControllers.get(item.id)?.abort();
                             } else if (item.status === 'pending') {
                                 item.status = 'cancelled';
                                 renderQueue();
@@ -907,6 +901,97 @@
                 selection.textContent = `Mengunggah antrean · ${percent}% (${formatSize(uploadedBytes)} / ${formatSize(totalBytes)})`;
             };
 
+            const runDirectUpload = async ({ endpoint, token, folderId, items }) => {
+                let doneCount = 0;
+                let errorCount = 0;
+
+                for (const item of items) {
+                    const queueItem = queueItems.find((candidate) => candidate.id === item.id);
+
+                    if (!queueItem || queueItem.status === 'cancelled') {
+                        continue;
+                    }
+
+                    queueItem.status = 'uploading';
+                    queueItem.progress = 0;
+                    queueItem.loaded = 0;
+                    renderQueue();
+
+                    const formData = new FormData();
+                    formData.append('_token', token);
+                    if (folderId) {
+                        formData.append('folder_id', folderId);
+                    }
+                    formData.append('files[]', item.file, item.file.name);
+                    formData.append('relative_paths[]', item.path);
+                    formData.append('upload_id', item.uploadId);
+
+                    const controller = new AbortController();
+                    directControllers.set(item.id, controller);
+
+                    try {
+                        const response = await fetch(endpoint, {
+                            method: 'POST',
+                            headers: {
+                                Accept: 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                            credentials: 'same-origin',
+                            cache: 'no-store',
+                            body: formData,
+                            signal: controller.signal,
+                        });
+
+                        if (response.ok) {
+                            queueItem.status = 'done';
+                            queueItem.progress = 100;
+                            queueItem.loaded = item.file.size;
+                            doneCount++;
+                        } else {
+                            let errorMessage = `HTTP ${response.status}`;
+
+                            try {
+                                const payload = await response.json();
+                                errorMessage = Object.values(payload.errors || {}).flat()[0] || errorMessage;
+                            } catch {
+                                // Keep the HTTP status when the server does not return JSON.
+                            }
+
+                            queueItem.status = 'error';
+                            queueItem.errorMessage = errorMessage;
+                            errorCount++;
+                        }
+                    } catch (error) {
+                        if (error.name === 'AbortError') {
+                            queueItem.status = 'cancelled';
+                        } else {
+                            queueItem.status = 'error';
+                            queueItem.errorMessage = 'Koneksi upload tidak dapat diselesaikan';
+                            errorCount++;
+                        }
+                    } finally {
+                        directControllers.delete(item.id);
+                    }
+
+                    renderQueue();
+                    updateOverallProgress();
+                }
+
+                setUploadingState(false);
+                progress.hidden = true;
+
+                if (errorCount > 0) {
+                    selection.classList.add('upload-error');
+                    selection.textContent = `${errorCount} berkas gagal diunggah.`;
+                } else if (doneCount > 0) {
+                    selection.classList.remove('upload-error');
+                    selection.textContent = `${doneCount} berkas selesai diunggah.`;
+                } else {
+                    selection.classList.add('upload-error');
+                    selection.textContent = 'Unggahan dibatalkan.';
+                }
+            };
+
             cancelAllButton.addEventListener('click', () => {
                 if (!isUploading) {
                     return;
@@ -918,13 +1003,7 @@
                     }
                 });
                 renderQueue();
-
-                navigator.serviceWorker.ready.then((registration) => {
-                    registration.active?.postMessage({
-                        type: 'UPLOAD_CANCEL',
-                        batchId: activeBatchId,
-                    });
-                });
+                directControllers.forEach((controller) => controller.abort());
             });
 
             form.addEventListener('submit', (event) => {
@@ -943,7 +1022,7 @@
                 progress.setAttribute('aria-valuenow', '0');
                 progressBar.style.width = '0%';
                 selection.classList.remove('upload-error');
-                activeBatchId = `upload-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+                const batchId = `upload-${Date.now()}-${Math.random().toString(16).slice(2)}`;
                 const folderId = form.elements.folder_id?.value || '';
                 const token = form.elements._token?.value || '';
                 const items = queueItems
@@ -952,68 +1031,15 @@
                         id: item.id,
                         file: item.file,
                         path: item.path,
-                        uploadId: `${activeBatchId}-${item.id}`,
+                        uploadId: `${batchId}-${item.id}`,
                     }));
 
-                navigator.serviceWorker.ready.then((registration) => {
-                    registration.active?.postMessage({
-                        type: 'UPLOAD_BATCH',
-                        batchId: activeBatchId,
-                        endpoint: form.action,
-                        token,
-                        folderId,
-                        items,
-                    });
-                }).catch(() => {
-                    selection.classList.add('upload-error');
-                    selection.textContent = 'Upload background tidak tersedia di browser ini.';
-                    setUploadingState(false);
+                runDirectUpload({
+                    endpoint: form.action,
+                    token,
+                    folderId,
+                    items,
                 });
-            });
-
-            navigator.serviceWorker.addEventListener('message', (event) => {
-                const message = event.data;
-                if (message?.batchId !== activeBatchId) {
-                    return;
-                }
-
-                const item = queueItems.find((queueItem) => queueItem.id === message.itemId);
-
-                if (message.type === 'UPLOAD_STARTED') {
-                    item.status = 'uploading';
-                    item.progress = 0;
-                    item.loaded = 0;
-                    selection.textContent = 'Mengunggah berkas di latar belakang...';
-                    progressBar.style.width = '20%';
-                } else if (message.type === 'UPLOAD_DONE') {
-                    item.status = 'done';
-                    item.progress = 100;
-                    item.loaded = item.file.size;
-                } else if (message.type === 'UPLOAD_ERROR') {
-                    item.status = 'error';
-                    item.errorMessage = message.errorMessage;
-                } else if (message.type === 'UPLOAD_CANCELLED') {
-                    item.status = 'cancelled';
-                } else if (message.type === 'UPLOAD_FINISHED') {
-                    setUploadingState(false);
-                    progress.hidden = true;
-
-                    if (message.errorCount > 0) {
-                        selection.classList.add('upload-error');
-                        selection.textContent = `${message.errorCount} berkas gagal diunggah.`;
-                    } else if (message.doneCount > 0) {
-                        selection.classList.remove('upload-error');
-                        selection.textContent = `${message.doneCount} berkas selesai diunggah.`;
-                    } else {
-                        selection.classList.add('upload-error');
-                        selection.textContent = 'Unggahan dibatalkan.';
-                    }
-
-                    activeBatchId = null;
-                }
-
-                renderQueue();
-                updateOverallProgress();
             });
         })();
     </script>
