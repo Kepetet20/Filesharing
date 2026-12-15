@@ -165,9 +165,6 @@
                     show('Mengunggah berkas di latar belakang...');
                 } else if (message?.type === 'UPLOAD_DONE') {
                     show('Berkas berhasil disimpan.');
-                } else if (message?.type === 'UPLOAD_RETRYING') {
-                    show(`Koneksi upload belum stabil. Mencoba lagi (${message.attempt})...`);
-                    console.warn('Upload retry:', message.errorName || 'server-response');
                 } else if (message?.type === 'UPLOAD_ERROR') {
                     show(message.errorMessage || 'Unggahan gagal.', 'error');
                 } else if (message?.type === 'UPLOAD_FINISHED') {

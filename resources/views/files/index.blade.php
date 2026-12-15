@@ -989,10 +989,6 @@
                     item.status = 'done';
                     item.progress = 100;
                     item.loaded = item.file.size;
-                } else if (message.type === 'UPLOAD_RETRYING') {
-                    item.status = 'uploading';
-                    selection.textContent = `Koneksi upload belum stabil. Mencoba lagi (${message.attempt})...`;
-                    progressBar.style.width = '20%';
                 } else if (message.type === 'UPLOAD_ERROR') {
                     item.status = 'error';
                     item.errorMessage = message.errorMessage;
