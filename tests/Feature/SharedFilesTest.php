@@ -43,6 +43,14 @@ class SharedFilesTest extends TestCase
             ->assertOk()
             ->assertSee('class="nav-link active" href="'.route('files.index').'"', false)
             ->assertDontSee('class="nav-link active" href="'.route('admin.users.index').'"', false)
+            ->assertDontSee('class="upload-panel"', false)
+            ->assertDontSee('name="files[]"', false);
+
+        $folder = $user->sharedFolders()->create(['name' => 'Meeting Notes']);
+
+        $this->actingAs($user)
+            ->get(route('files.index', ['folder' => $folder->id]))
+            ->assertOk()
             ->assertSee('data-file-dropzone', false)
             ->assertSee('name="files[]"', false)
             ->assertSee('multiple', false)

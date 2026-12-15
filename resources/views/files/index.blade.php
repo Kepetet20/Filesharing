@@ -31,6 +31,7 @@
         </div>
     </section>
 
+    @if ($currentFolder)
     <section class="upload-panel">
         <div class="upload-intro">
             <div class="upload-symbol">↑</div>
@@ -102,6 +103,7 @@
             </div>
         </form>
     </section>
+    @endif
 
     <section class="folder-toolbar">
         <div>
