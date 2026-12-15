@@ -422,3 +422,57 @@ a { color: inherit; text-decoration: none; }
 .file-table-wrap { overflow-x: auto !important; }
 .file-name-text { max-width: 240px !important; }
 .file-table td:last-child, .file-table th:last-child { white-space: nowrap !important; width: 1% !important; }
+
+.login-form .login-input {
+    width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid #d7e2de;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #172b3a;
+    font-size: 14px;
+    line-height: 42px;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.login-form .login-input:focus {
+    outline: none;
+    border-color: #0f766e;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.login-form .login-password-group {
+    position: relative;
+    width: 100%;
+}
+
+.login-form .login-input--password {
+    padding-right: 42px;
+}
+
+.login-form .password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #7c8b96;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.login-form .password-toggle:hover,
+.login-form .password-toggle:focus-visible {
+    color: #0f766e;
+    background: rgba(15, 118, 110, 0.08);
+    outline: none;
+}
