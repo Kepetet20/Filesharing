@@ -35,7 +35,7 @@ Administrators can open **Penyimpanan** to review workspace file usage, server d
 
 Members can organize files in nested shared folders. File owners and administrators can create download links that are accessible without an account; links expire after 1, 7, or 30 days and can be revoked at any time.
 
-By default, the app uses SQLite and stores uploads on Laravel's private local disk. Files are served only through authenticated download routes. There is no overall file-count limit; each file is limited to 20 MB and must use an accepted document, image, text, CSV, or ZIP format. Files can be selected individually or dragged in; selections are sent in batches of up to 20 files and 100 MB per request, with subfolder structure preserved. ZIP files are stored as archives and are not extracted automatically.
+By default, the app uses SQLite and stores uploads on Laravel's private local disk. Files are served only through authenticated download routes. There is no overall file-count limit; each file is limited to 20 MB and must use an accepted document, image, text, CSV, or ZIP format. Files can be selected individually or dragged in; selections are sent in batches of up to 20 files and 100 MB per request, with subfolder structure preserved. Uploads continue in the background so members can move to another page while files are being saved. ZIP files are stored as archives and are not extracted automatically.
 
 For production, configure a production database and HTTPS, set a unique `APP_KEY`, and provision an account separately for each division member.
 

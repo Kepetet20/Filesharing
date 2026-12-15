@@ -124,7 +124,65 @@
         </main>
     </div>
 
+    <div class="flash success toast background-upload-toast" role="status" aria-live="polite" data-background-upload-toast hidden>
+        <span class="toast-icon" aria-hidden="true">↑</span>
+        <span data-background-upload-text>Unggahan berjalan di latar belakang.</span>
+        <button class="toast-close" type="button" aria-label="Tutup notifikasi" data-background-upload-close>×</button>
+    </div>
+
     <script>
+        (() => {
+            if (!('serviceWorker' in navigator)) {
+                return;
+            }
+
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+            const toast = document.querySelector('[data-background-upload-toast]');
+            const text = document.querySelector('[data-background-upload-text]');
+            const close = document.querySelector('[data-background-upload-close]');
+            let hideTimer = null;
+
+            if (!toast || !text || !close) {
+                return;
+            }
+
+            const show = (message, state = 'success') => {
+                window.clearTimeout(hideTimer);
+                text.textContent = message;
+                toast.classList.toggle('error', state === 'error');
+                toast.hidden = false;
+            };
+
+            close.addEventListener('click', () => {
+                toast.hidden = true;
+            });
+
+            navigator.serviceWorker.addEventListener('message', (event) => {
+                const message = event.data;
+
+                if (message?.type === 'UPLOAD_STARTED') {
+                    show('Mengunggah berkas di latar belakang...');
+                } else if (message?.type === 'UPLOAD_DONE') {
+                    show('Berkas berhasil disimpan.');
+                } else if (message?.type === 'UPLOAD_ERROR') {
+                    show(message.errorMessage || 'Unggahan gagal.', 'error');
+                } else if (message?.type === 'UPLOAD_FINISHED') {
+                    if (message.errorCount > 0) {
+                        show(`${message.errorCount} berkas gagal diunggah.`, 'error');
+                    } else if (message.doneCount > 0) {
+                        show(`${message.doneCount} berkas selesai diunggah.`);
+                    } else {
+                        show('Unggahan dibatalkan.');
+                    }
+
+                    hideTimer = window.setTimeout(() => {
+                        toast.hidden = true;
+                    }, 5000);
+                }
+            });
+        })();
+
         document.querySelectorAll('[data-toast]').forEach((toast) => {
             const closeToast = () => {
                 toast.classList.add('toast-leaving');

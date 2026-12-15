@@ -589,11 +589,9 @@
             const defaultSelectionText = 'Tanpa batas jumlah berkas · dikirim bertahap · 20 MB per berkas.';
             const recoveryKey = 'shared-file-upload-recovery';
             let queueItems = [];
-            let activeItem = null;
-            let activeRequest = null;
             let isUploading = false;
-            let lastRedirectUrl = null;
-            let itemIdCounter = 1;
+            let activeBatchId = null;
+            let itemIdCounter = Date.now();
 
             const formatSize = (bytes) => {
                 if (bytes >= 1048576) {
@@ -697,12 +695,16 @@
                                 queueItems = queueItems.filter((i) => i.id !== item.id);
                                 syncInputFiles();
                                 updateSelection();
-                            } else if (item.status === 'uploading' && activeItem && activeItem.id === item.id) {
+                            } else if (item.status === 'uploading') {
                                 item.status = 'cancelled';
                                 renderQueue();
-                                if (activeRequest) {
-                                    activeRequest.abort();
-                                }
+                                navigator.serviceWorker.ready.then((registration) => {
+                                    registration.active?.postMessage({
+                                        type: 'UPLOAD_CANCEL_ITEM',
+                                        batchId: activeBatchId,
+                                        itemId: item.id,
+                                    });
+                                });
                             } else if (item.status === 'pending') {
                                 item.status = 'cancelled';
                                 renderQueue();
@@ -883,6 +885,10 @@
             });
 
             const updateOverallProgress = () => {
+                if (!isUploading) {
+                    return;
+                }
+
                 const validItems = queueItems.filter((i) => i.status !== 'cancelled');
                 const totalBytes = validItems.reduce((sum, i) => sum + i.file.size, 0);
                 const uploadedBytes = validItems.reduce((sum, i) => {
@@ -913,9 +919,12 @@
                 });
                 renderQueue();
 
-                if (activeRequest) {
-                    activeRequest.abort();
-                }
+                navigator.serviceWorker.ready.then((registration) => {
+                    registration.active?.postMessage({
+                        type: 'UPLOAD_CANCEL',
+                        batchId: activeBatchId,
+                    });
+                });
             });
 
             form.addEventListener('submit', (event) => {
@@ -934,130 +943,76 @@
                 progress.setAttribute('aria-valuenow', '0');
                 progressBar.style.width = '0%';
                 selection.classList.remove('upload-error');
-                lastRedirectUrl = null;
+                activeBatchId = `upload-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+                const folderId = form.elements.folder_id?.value || '';
+                const token = form.elements._token?.value || '';
+                const items = queueItems
+                    .filter((item) => item.status === 'pending')
+                    .map((item) => ({
+                        id: item.id,
+                        file: item.file,
+                        path: item.path,
+                    }));
 
-                const processNextItem = () => {
-                    const nextItem = queueItems.find((i) => i.status === 'pending');
+                navigator.serviceWorker.ready.then((registration) => {
+                    registration.active?.postMessage({
+                        type: 'UPLOAD_BATCH',
+                        batchId: activeBatchId,
+                        endpoint: form.action,
+                        token,
+                        folderId,
+                        items,
+                    });
+                }).catch(() => {
+                    selection.classList.add('upload-error');
+                    selection.textContent = 'Upload background tidak tersedia di browser ini.';
+                    setUploadingState(false);
+                });
+            });
 
-                    if (!nextItem) {
-                        activeItem = null;
-                        activeRequest = null;
-                        setUploadingState(false);
+            navigator.serviceWorker.addEventListener('message', (event) => {
+                const message = event.data;
+                if (message?.batchId !== activeBatchId) {
+                    return;
+                }
 
-                        const doneCount = queueItems.filter((i) => i.status === 'done').length;
-                        const cancelledCount = queueItems.filter((i) => i.status === 'cancelled').length;
-                        const errorCount = queueItems.filter((i) => i.status === 'error').length;
+                const item = queueItems.find((queueItem) => queueItem.id === message.itemId);
 
-                        if (doneCount > 0 && cancelledCount === 0 && errorCount === 0 && lastRedirectUrl) {
-                            selection.textContent = `${doneCount} berkas selesai diunggah. Memuat ulang...`;
-                            progress.setAttribute('aria-valuenow', '100');
-                            progressBar.style.width = '100%';
-                            window.location.assign(lastRedirectUrl);
-                            return;
-                        }
+                if (message.type === 'UPLOAD_STARTED') {
+                    item.status = 'uploading';
+                    item.progress = 0;
+                    item.loaded = 0;
+                    selection.textContent = 'Mengunggah berkas di latar belakang...';
+                    progressBar.style.width = '20%';
+                } else if (message.type === 'UPLOAD_DONE') {
+                    item.status = 'done';
+                    item.progress = 100;
+                    item.loaded = item.file.size;
+                } else if (message.type === 'UPLOAD_ERROR') {
+                    item.status = 'error';
+                    item.errorMessage = message.errorMessage;
+                } else if (message.type === 'UPLOAD_CANCELLED') {
+                    item.status = 'cancelled';
+                } else if (message.type === 'UPLOAD_FINISHED') {
+                    setUploadingState(false);
+                    progress.hidden = true;
 
-                        progress.hidden = true;
-                        if (doneCount > 0) {
-                            selection.classList.remove('upload-error');
-                            selection.textContent = `${doneCount} berkas tersimpan${cancelledCount > 0 ? `, ${cancelledCount} dibatalkan` : ''}. Memperbarui daftar...`;
-                            window.setTimeout(() => window.location.reload(), 1200);
-                        } else {
-                            selection.classList.add('upload-error');
-                            selection.textContent = cancelledCount > 0
-                                ? 'Semua unggahan dibatalkan.'
-                                : 'Unggahan gagal. Periksa daftar berkas di atas.';
-                        }
-                        return;
+                    if (message.errorCount > 0) {
+                        selection.classList.add('upload-error');
+                        selection.textContent = `${message.errorCount} berkas gagal diunggah.`;
+                    } else if (message.doneCount > 0) {
+                        selection.classList.remove('upload-error');
+                        selection.textContent = `${message.doneCount} berkas selesai diunggah.`;
+                    } else {
+                        selection.classList.add('upload-error');
+                        selection.textContent = 'Unggahan dibatalkan.';
                     }
 
-                    activeItem = nextItem;
-                    nextItem.status = 'uploading';
-                    nextItem.progress = 0;
-                    nextItem.loaded = 0;
-                    renderQueue();
-                    updateOverallProgress();
+                    activeBatchId = null;
+                }
 
-                    const request = new XMLHttpRequest();
-                    activeRequest = request;
-                    request.open('POST', form.action);
-                    request.setRequestHeader('Accept', 'application/json');
-
-                    request.upload.addEventListener('progress', (progressEvent) => {
-                        if (nextItem.status !== 'uploading' || !progressEvent.lengthComputable) {
-                            return;
-                        }
-
-                        nextItem.loaded = Math.min(progressEvent.loaded, nextItem.file.size);
-                        nextItem.progress = Math.min(100, Math.round((progressEvent.loaded / progressEvent.total) * 100));
-                        renderQueue();
-                        updateOverallProgress();
-                    });
-
-                    request.addEventListener('abort', () => {
-                        activeRequest = null;
-                        activeItem = null;
-                        nextItem.status = 'cancelled';
-                        renderQueue();
-                        processNextItem();
-                    });
-
-                    request.addEventListener('load', () => {
-                        activeRequest = null;
-                        activeItem = null;
-
-                        if (nextItem.status === 'cancelled') {
-                            processNextItem();
-                            return;
-                        }
-
-                        if (request.status >= 200 && request.status < 300) {
-                            const response = JSON.parse(request.responseText);
-                            if (response.redirect) {
-                                lastRedirectUrl = response.redirect;
-                            }
-                            nextItem.status = 'done';
-                            nextItem.progress = 100;
-                            nextItem.loaded = nextItem.file.size;
-                            renderQueue();
-                            updateOverallProgress();
-                            processNextItem();
-                            return;
-                        }
-
-                        nextItem.status = 'error';
-                        if (request.status === 422) {
-                            const response = JSON.parse(request.responseText);
-                            nextItem.errorMessage = Object.values(response.errors || {}).flat()[0] || 'Tidak valid';
-                        } else {
-                            nextItem.errorMessage = `HTTP ${request.status}`;
-                        }
-                        renderQueue();
-                        processNextItem();
-                    });
-
-                    request.addEventListener('error', () => {
-                        activeRequest = null;
-                        activeItem = null;
-
-                        if (nextItem.status === 'cancelled') {
-                            processNextItem();
-                            return;
-                        }
-
-                        nextItem.status = 'error';
-                        nextItem.errorMessage = 'Koneksi terputus';
-                        renderQueue();
-                        processNextItem();
-                    });
-
-                    const formData = new FormData(form);
-                    formData.delete('files[]');
-                    formData.append('files[]', nextItem.file, nextItem.file.name);
-                    formData.append('relative_paths[]', nextItem.path);
-                    request.send(formData);
-                };
-
-                processNextItem();
+                renderQueue();
+                updateOverallProgress();
             });
         })();
     </script>
