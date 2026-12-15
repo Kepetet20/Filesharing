@@ -21,7 +21,10 @@
             <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="nama@perusahaan.co.id" required autofocus autocomplete="username">
 
             <label for="password">Password</label>
-            <input id="password" name="password" type="password" placeholder="Masukkan kata sandi" required autocomplete="current-password">
+            <div class="password-field">
+                <input id="password" name="password" type="password" placeholder="Masukkan kata sandi" required autocomplete="current-password">
+                <button type="button" class="password-toggle" id="togglePassword" aria-label="Tampilkan atau sembunyikan password" aria-pressed="false">Show</button>
+            </div>
 
             @if ($errors->any())
                 <p class="login-error">{{ $errors->first() }}</p>
@@ -36,5 +39,21 @@
         </form>
         <p class="login-footnote">Akun dikelola oleh Gabriel Nih.</p>
     </main>
+
+    <script>
+        (function () {
+            const passwordInput = document.getElementById('password');
+            const toggleButton = document.getElementById('togglePassword');
+
+            if (!passwordInput || !toggleButton) return;
+
+            toggleButton.addEventListener('click', function () {
+                const isHidden = passwordInput.type === 'password';
+                passwordInput.type = isHidden ? 'text' : 'password';
+                toggleButton.textContent = isHidden ? 'Hide' : 'Show';
+                toggleButton.setAttribute('aria-pressed', String(isHidden));
+            });
+        })();
+    </script>
 </body>
 </html>
