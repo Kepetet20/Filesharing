@@ -146,6 +146,31 @@ class SharedFilesTest extends TestCase
         $this->assertDatabaseCount('shared_files', 1);
     }
 
+    public function test_retrying_the_same_upload_id_does_not_create_a_duplicate_file(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $payload = [
+            'files' => [
+                UploadedFile::fake()->createWithContent('report.txt', 'Report contents'),
+            ],
+            'upload_id' => 'background-upload-123',
+        ];
+
+        $this->actingAs($user)
+            ->postJson(route('files.store'), $payload)
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->postJson(route('files.store'), $payload)
+            ->assertOk();
+
+        $this->assertDatabaseCount('shared_files', 1);
+        $this->assertDatabaseHas('shared_files', [
+            'upload_id' => 'background-upload-123',
+        ]);
+    }
+
     public function test_a_member_cannot_upload_more_than_twenty_files_at_once(): void
     {
         $files = [];

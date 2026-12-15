@@ -952,6 +952,7 @@
                         id: item.id,
                         file: item.file,
                         path: item.path,
+                        uploadId: `${activeBatchId}-${item.id}`,
                     }));
 
                 navigator.serviceWorker.ready.then((registration) => {
@@ -988,6 +989,10 @@
                     item.status = 'done';
                     item.progress = 100;
                     item.loaded = item.file.size;
+                } else if (message.type === 'UPLOAD_RETRYING') {
+                    item.status = 'uploading';
+                    selection.textContent = `Jaringan terputus. Mencoba lagi (${message.attempt}/4)...`;
+                    progressBar.style.width = '20%';
                 } else if (message.type === 'UPLOAD_ERROR') {
                     item.status = 'error';
                     item.errorMessage = message.errorMessage;

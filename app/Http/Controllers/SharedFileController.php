@@ -101,6 +101,7 @@ class SharedFileController extends Controller
             'relative_paths' => ['sometimes', 'array', 'max:'.self::MAX_UPLOAD_FILES],
             'relative_paths.*' => ['required', 'string', 'max:1024'],
             'folder_id' => ['nullable', 'integer', 'exists:shared_folders,id'],
+            'upload_id' => ['nullable', 'string', 'max:64'],
         ], [
             'files.required' => 'Pilih setidaknya satu berkas untuk diunggah.',
             'files.array' => 'Daftar berkas yang dipilih tidak valid.',
@@ -110,6 +111,21 @@ class SharedFileController extends Controller
             'files.*.mimes' => 'Salah satu berkas memiliki format yang tidak didukung.',
             'relative_paths.*.max' => 'Struktur folder yang diunggah terlalu dalam atau panjang.',
         ]);
+
+        if ($validated['upload_id'] ?? null) {
+            $existingUpload = SharedFile::query()
+                ->where('user_id', $request->user()->id)
+                ->where('upload_id', $validated['upload_id'])
+                ->first();
+
+            if ($existingUpload) {
+                return $this->uploadResponse(
+                    $request,
+                    ['folder' => $validated['folder_id'] ?? null],
+                    '1 berkas berhasil diunggah dan dibagikan.',
+                );
+            }
+        }
 
         $relativePaths = $validated['relative_paths'] ?? [];
         if ($relativePaths !== [] && count($relativePaths) !== count($validated['files'])) {
@@ -180,6 +196,7 @@ class SharedFileController extends Controller
                         'path' => $storedPath,
                         'mime_type' => $uploadedFile->getMimeType() ?? 'application/octet-stream',
                         'size' => $uploadedFile->getSize(),
+                        'upload_id' => $validated['upload_id'] ?? null,
                     ]);
                 }
             });
@@ -206,6 +223,14 @@ class SharedFileController extends Controller
         ];
         $status = count($preparedUploads).' berkas berhasil diunggah dan dibagikan.';
 
+        return $this->uploadResponse($request, $redirectParameters, $status);
+    }
+
+    private function uploadResponse(
+        Request $request,
+        array $redirectParameters,
+        string $status,
+    ): JsonResponse|RedirectResponse {
         if ($request->expectsJson()) {
             $request->session()->flash('status', $status);
 

@@ -12,6 +12,10 @@ const postUploadStatus = async (message) => {
     clients.forEach((client) => client.postMessage(message));
 };
 
+const wait = (milliseconds) => new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+});
+
 const uploadBatch = async ({ batchId, endpoint, token, folderId, items }) => {
     let doneCount = 0;
     let errorCount = 0;
@@ -41,71 +45,100 @@ const uploadBatch = async ({ batchId, endpoint, token, folderId, items }) => {
         }
         formData.append('files[]', item.file, item.file.name);
         formData.append('relative_paths[]', item.path);
+        formData.append('upload_id', item.uploadId);
 
-        const controller = new AbortController();
-        activeUpload = { batchId, itemId: item.id, controller };
+        let response = null;
+        let networkError = null;
+        const retryDelays = [0, 1000, 3000, 7000, 15000];
 
-        try {
-            const response = await fetch(endpoint, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                credentials: 'same-origin',
-                cache: 'no-store',
-                body: formData,
-                signal: controller.signal,
-            });
+        for (let attempt = 0; attempt < retryDelays.length; attempt++) {
+            if (cancelledBatches.has(batchId) || cancelledItems.has(item.id)) {
+                break;
+            }
 
-            if (response.ok) {
-                doneCount++;
+            if (attempt > 0) {
                 await postUploadStatus({
-                    type: 'UPLOAD_DONE',
+                    type: 'UPLOAD_RETRYING',
                     batchId,
                     itemId: item.id,
+                    attempt,
                 });
-            } else {
-                errorCount++;
-                let errorMessage = `HTTP ${response.status}`;
+                await wait(retryDelays[attempt]);
+            }
 
-                try {
-                    const payload = await response.json();
-                    errorMessage = Object.values(payload.errors || {}).flat()[0] || errorMessage;
-                } catch {
-                    // Keep the HTTP status when the server does not return JSON.
+            const controller = new AbortController();
+            activeUpload = { batchId, itemId: item.id, controller };
+
+            try {
+                response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    body: formData,
+                    signal: controller.signal,
+                });
+
+                if (response.ok || response.status < 500) {
+                    break;
                 }
+            } catch (error) {
+                networkError = error;
 
-                await postUploadStatus({
-                    type: 'UPLOAD_ERROR',
-                    batchId,
-                    itemId: item.id,
-                    errorMessage,
-                });
+                if (
+                    error.name === 'AbortError'
+                    || cancelledBatches.has(batchId)
+                    || cancelledItems.has(item.id)
+                ) {
+                    break;
+                }
+            } finally {
+                activeUpload = null;
             }
-        } catch (error) {
-            if (
-                error.name === 'AbortError'
-                || cancelledBatches.has(batchId)
-                || cancelledItems.has(item.id)
-            ) {
-                cancelledCount++;
-                await postUploadStatus({
-                    type: 'UPLOAD_CANCELLED',
-                    batchId,
-                    itemId: item.id,
-                });
-            } else {
-                errorCount++;
-                await postUploadStatus({
-                    type: 'UPLOAD_ERROR',
-                    batchId,
-                    itemId: item.id,
-                    errorMessage: 'Koneksi terputus',
-                });
+        }
+
+        if (cancelledBatches.has(batchId) || cancelledItems.has(item.id)) {
+            cancelledCount++;
+            await postUploadStatus({
+                type: 'UPLOAD_CANCELLED',
+                batchId,
+                itemId: item.id,
+            });
+        } else if (response?.ok) {
+            doneCount++;
+            await postUploadStatus({
+                type: 'UPLOAD_DONE',
+                batchId,
+                itemId: item.id,
+            });
+        } else if (response && response.status < 500) {
+            errorCount++;
+            let errorMessage = `HTTP ${response.status}`;
+
+            try {
+                const payload = await response.json();
+                errorMessage = Object.values(payload.errors || {}).flat()[0] || errorMessage;
+            } catch {
+                // Keep the HTTP status when the server does not return JSON.
             }
-        } finally {
-            activeUpload = null;
+
+            await postUploadStatus({
+                type: 'UPLOAD_ERROR',
+                batchId,
+                itemId: item.id,
+                errorMessage,
+            });
+        } else {
+            errorCount++;
+            await postUploadStatus({
+                type: 'UPLOAD_ERROR',
+                batchId,
+                itemId: item.id,
+                errorMessage: networkError ? 'Koneksi terputus' : `HTTP ${response?.status || 0}`,
+            });
         }
     }
 

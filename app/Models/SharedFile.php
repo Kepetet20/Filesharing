@@ -18,6 +18,7 @@ class SharedFile extends Model
         'path',
         'mime_type',
         'size',
+        'upload_id',
     ];
 
     public function user(): BelongsTo
