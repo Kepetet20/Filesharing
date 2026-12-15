@@ -1,0 +1,27 @@
+[fs]
+"/app" = "."
+"/config" = "config"
+
+[[command]]
+name = "run"
+module = "php/php:php"
+runner = "wasi"
+
+[command.annotations.wasi]
+main-args = [
+    "-S",
+    "0.0.0.0:8080",
+    "-t",
+    "/app/public",
+    "/app/public/index.php",
+]
+env = ["PHPRC=/config/"]
+
+[[command]]
+name = "migrate"
+module = "php/php:php"
+runner = "wasi"
+
+[command.annotations.wasi]
+main-args = ["/app/artisan", "migrate", "--force"]
+env = ["PHPRC=/config/"]

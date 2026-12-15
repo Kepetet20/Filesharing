@@ -1,0 +1,26 @@
+kind: wasmer.io/App.v0
+owner: kepetet20
+name: filesharing
+package: .
+
+env:
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_URL: https://filesharing.wasmer.app
+  DB_CONNECTION: sqlite
+  DB_DATABASE: /data/database.sqlite
+  LARAVEL_STORAGE_PATH: /data/storage
+  FILESYSTEM_DISK: local
+  SESSION_DRIVER: database
+  SESSION_SECURE_COOKIE: "true"
+  CACHE_STORE: database
+  QUEUE_CONNECTION: database
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: warning
+
+volumes:
+  - name: data
+    mount: /data
+
+scaling:
+  mode: single_concurrency

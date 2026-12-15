@@ -1,39 +1,69 @@
-﻿.password-field {
-    position: relative;
-    display: flex;
-    align-items: center;
-    width: 100%;
+﻿.login-form .login-field-control,
+.login-form .login-password-box {
+    width: 100% !important;
+    min-height: 44px !important;
+    border: 1px solid #d7e2de !important;
+    border-radius: 10px !important;
+    background: #fff !important;
+    box-sizing: border-box !important;
 }
 
-.password-field input {
-    flex: 1;
-    min-width: 0;
-    width: 100%;
-    padding-right: 42px;
-    box-sizing: border-box;
+.login-form .login-field-control {
+    padding: 10px 14px !important;
+    color: #172b3a !important;
+    font-size: 14px !important;
+    line-height: 1.4 !important;
 }
 
-.password-toggle {
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: #5b6b77;
-    cursor: pointer;
+.login-form .login-password-box {
+    display: flex !important;
+    align-items: center !important;
+    padding: 0 8px 0 14px !important;
 }
 
-.password-toggle:hover,
-.password-toggle:focus-visible {
-    color: #0f766e;
-    background: rgba(15, 118, 110, 0.08);
-    outline: none;
+.login-form .login-field-control:focus,
+.login-form .login-password-box:focus-within {
+    outline: none !important;
+    border-color: #0f766e !important;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12) !important;
+}
+
+.login-form .login-password-input {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    padding: 10px 6px 10px 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #172b3a !important;
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+}
+
+.login-form .login-password-input:focus {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.login-form .password-toggle {
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 32px !important;
+    height: 32px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 7px !important;
+    background: transparent !important;
+    color: #7c8b96 !important;
+    cursor: pointer !important;
+}
+
+.login-form .password-toggle:hover,
+.login-form .password-toggle:focus-visible {
+    color: #0f766e !important;
+    background: rgba(15, 118, 110, 0.08) !important;
+    outline: none !important;
 }

@@ -39,6 +39,24 @@ By default, the app uses SQLite and stores uploads on Laravel's private local di
 
 For production, configure a production database and HTTPS, set a unique `APP_KEY`, and provision an account separately for each division member.
 
+## Wasmer Edge deployment
+
+The repository includes `app.yaml`, `wasmer.toml`, and `config/php.ini` for Wasmer Edge. The app uses a persistent `/data` volume for SQLite and uploaded files.
+
+Before deploying, set `APP_KEY` in the Wasmer app environment. Keep it unchanged across deployments. The app also requires the production URL `https://filesharing.wasmer.app` and the database/storage paths already configured in `app.yaml`.
+
+Deploy from the repository root:
+
+```bash
+wasmer deploy
+```
+
+After the first deploy, run migrations against the persistent database:
+
+```bash
+wasmer run . -e migrate
+```
+
 ## Tests
 
 ```bash

@@ -31,8 +31,7 @@
         </div>
     </section>
 
-    @if ($currentFolder)
-<section class="upload-panel">
+    <section class="upload-panel">
         <div class="upload-intro">
             <div class="upload-symbol">↑</div>
             <div>
@@ -103,7 +102,6 @@
             </div>
         </form>
     </section>
-@endif
 
     <section class="folder-toolbar">
         <div>
@@ -258,13 +256,6 @@
         </div>
 
         <div id="live-search-results">
-            @if ($search === '' && $currentFolder === null)
-                <div class="empty-state" style="padding: 36px 20px; border: 1px dashed #cbd5e1; border-radius: 12px; background: #f8fafc;">
-                    <div class="empty-icon">⌕</div>
-                    <strong>Cari dokumen di seluruh folder</strong>
-                    <p>Mulai ketik kata kunci di kotak pencarian atas untuk menampilkan dokumen yang kamu cari secara otomatis.</p>
-                </div>
-            @else
                 <div class="file-table-wrap">
                     <table class="file-table">
                         <thead>
@@ -349,7 +340,6 @@
                 @if ($files->hasPages())
                     <div class="pagination-wrap">{{ $files->links() }}</div>
                 @endif
-            @endif
         </div>
     </section>
 
