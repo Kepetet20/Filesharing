@@ -166,7 +166,7 @@
                 } else if (message?.type === 'UPLOAD_DONE') {
                     show('Berkas berhasil disimpan.');
                 } else if (message?.type === 'UPLOAD_RETRYING') {
-                    show(`Jaringan terputus. Mencoba lagi (${message.attempt}/4)...`);
+                    show(`Jaringan terputus. Mencoba lagi (${message.attempt})...`);
                 } else if (message?.type === 'UPLOAD_ERROR') {
                     show(message.errorMessage || 'Unggahan gagal.', 'error');
                 } else if (message?.type === 'UPLOAD_FINISHED') {

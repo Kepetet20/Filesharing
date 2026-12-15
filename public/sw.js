@@ -49,21 +49,22 @@ const uploadBatch = async ({ batchId, endpoint, token, folderId, items }) => {
 
         let response = null;
         let networkError = null;
-        const retryDelays = [0, 1000, 3000, 7000, 15000];
+        let retryAttempt = 0;
 
-        for (let attempt = 0; attempt < retryDelays.length; attempt++) {
+        while (true) {
             if (cancelledBatches.has(batchId) || cancelledItems.has(item.id)) {
                 break;
             }
 
-            if (attempt > 0) {
+            if (retryAttempt > 0) {
                 await postUploadStatus({
                     type: 'UPLOAD_RETRYING',
                     batchId,
                     itemId: item.id,
-                    attempt,
+                    attempt: retryAttempt,
                 });
-                await wait(retryDelays[attempt]);
+                const delay = Math.min(30000, 1000 * 2 ** (retryAttempt - 1));
+                await wait(delay);
             }
 
             const controller = new AbortController();
@@ -85,6 +86,8 @@ const uploadBatch = async ({ batchId, endpoint, token, folderId, items }) => {
                 if (response.ok || response.status < 500) {
                     break;
                 }
+
+                networkError = null;
             } catch (error) {
                 networkError = error;
 
@@ -98,6 +101,8 @@ const uploadBatch = async ({ batchId, endpoint, token, folderId, items }) => {
             } finally {
                 activeUpload = null;
             }
+
+            retryAttempt++;
         }
 
         if (cancelledBatches.has(batchId) || cancelledItems.has(item.id)) {

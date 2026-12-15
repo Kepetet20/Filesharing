@@ -991,7 +991,7 @@
                     item.loaded = item.file.size;
                 } else if (message.type === 'UPLOAD_RETRYING') {
                     item.status = 'uploading';
-                    selection.textContent = `Jaringan terputus. Mencoba lagi (${message.attempt}/4)...`;
+                    selection.textContent = `Jaringan terputus. Mencoba lagi (${message.attempt})...`;
                     progressBar.style.width = '20%';
                 } else if (message.type === 'UPLOAD_ERROR') {
                     item.status = 'error';
