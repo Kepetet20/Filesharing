@@ -49,6 +49,7 @@ const uploadBatch = async ({ batchId, endpoint, token, folderId, items }) => {
 
         let response = null;
         let networkError = null;
+        let networkErrorName = null;
         let retryAttempt = 0;
 
         while (true) {
@@ -56,13 +57,17 @@ const uploadBatch = async ({ batchId, endpoint, token, folderId, items }) => {
                 break;
             }
 
-            if (retryAttempt > 0) {
+            if (retryAttempt >= 2) {
                 await postUploadStatus({
                     type: 'UPLOAD_RETRYING',
                     batchId,
                     itemId: item.id,
                     attempt: retryAttempt,
+                    errorName: networkErrorName,
                 });
+                const delay = Math.min(30000, 1000 * 2 ** (retryAttempt - 1));
+                await wait(delay);
+            } else if (retryAttempt > 0) {
                 const delay = Math.min(30000, 1000 * 2 ** (retryAttempt - 1));
                 await wait(delay);
             }
@@ -90,6 +95,7 @@ const uploadBatch = async ({ batchId, endpoint, token, folderId, items }) => {
                 networkError = null;
             } catch (error) {
                 networkError = error;
+                networkErrorName = error.name;
 
                 if (
                     error.name === 'AbortError'
@@ -142,7 +148,7 @@ const uploadBatch = async ({ batchId, endpoint, token, folderId, items }) => {
                 type: 'UPLOAD_ERROR',
                 batchId,
                 itemId: item.id,
-                errorMessage: networkError ? 'Koneksi terputus' : `HTTP ${response?.status || 0}`,
+                errorMessage: networkError ? 'Koneksi upload tidak dapat diselesaikan' : `HTTP ${response?.status || 0}`,
             });
         }
     }
