@@ -15,7 +15,7 @@
 
     <section class="user-create-panel">
         <div class="user-create-heading">
-            <div class="upload-symbol">ï¼‹</div>
+            <div class="upload-symbol">+</div>
             <div>
                 <h2>Tambah anggota</h2>
                 <p>Akun baru langsung bisa masuk dan mengakses berkas bersama.</p>
