@@ -18,7 +18,7 @@
         <form method="POST" action="{{ route('login.store') }}" class="login-form">
             @csrf
             <label for="email">Email</label>
-            <input id="email" class="login-input" name="email" type="email" value="{{ old('email') }}" placeholder="nama@perusahaan.co.id" required autofocus autocomplete="username">
+            <input id="email" class="login-input" name="email" type="email" value="{{ old('email') }}" placeholder="email@gmail.com" required autofocus autocomplete="username">
 
             <label for="password">Password</label>
             <div class="login-password-group">
