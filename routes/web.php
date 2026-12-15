@@ -34,6 +34,9 @@ Route::middleware('auth')->group(function () {
         ->whereNumber(['sharedFile', 'sharedLink'])
         ->name('files.share-links.destroy');
     Route::post('/folders', [SharedFolderController::class, 'store'])->name('folders.store');
+    Route::put('/folders/{sharedFolder}', [SharedFolderController::class, 'update'])
+        ->whereNumber('sharedFolder')
+        ->name('folders.update');
     Route::delete('/folders/{sharedFolder}', [SharedFolderController::class, 'destroy'])
         ->whereNumber('sharedFolder')
         ->name('folders.destroy');

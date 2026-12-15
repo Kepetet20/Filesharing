@@ -43,6 +43,30 @@ class SharedFolderController extends Controller
         ])->with('status', 'Folder berhasil dibuat.');
     }
 
+    public function update(Request $request, SharedFolder $sharedFolder): RedirectResponse
+    {
+        abort_unless(
+            $sharedFolder->user_id === $request->user()->id || $request->user()->is_admin,
+            403,
+        );
+
+        $validated = $request->validate([
+            'name' => [
+                'required',
+                'string',
+                'max:120',
+                Rule::unique('shared_folders', 'name')
+                    ->ignore($sharedFolder->id)
+                    ->where(fn ($query) => $query->where('parent_id', $sharedFolder->parent_id)),
+            ],
+        ]);
+
+        $sharedFolder->update(['name' => $validated['name']]);
+
+        return redirect()->route('files.index', ['folder' => $sharedFolder->parent_id])
+            ->with('status', 'Nama folder berhasil diubah.');
+    }
+
     public function destroy(Request $request, SharedFolder $sharedFolder): RedirectResponse
     {
         abort_unless(

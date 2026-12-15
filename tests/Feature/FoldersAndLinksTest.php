@@ -152,6 +152,50 @@ class FoldersAndLinksTest extends TestCase
         $this->assertDatabaseHas('shared_folders', ['id' => $folder->id]);
     }
 
+    public function test_folder_owner_can_rename_a_folder(): void
+    {
+        $owner = User::factory()->create();
+        $folder = $owner->sharedFolders()->create(['name' => 'Reports']);
+
+        $this->actingAs($owner)
+            ->get(route('files.index'))
+            ->assertOk()
+            ->assertSee('Ubah nama folder');
+
+        $this->actingAs($owner)
+            ->put(route('folders.update', $folder), ['name' => 'Quarterly Reports'])
+            ->assertRedirect(route('files.index'))
+            ->assertSessionHas('status', 'Nama folder berhasil diubah.');
+
+        $this->assertSame('Quarterly Reports', $folder->fresh()->name);
+    }
+
+    public function test_folder_names_must_be_unique_when_renaming(): void
+    {
+        $owner = User::factory()->create();
+        $folder = $owner->sharedFolders()->create(['name' => 'Reports']);
+        $owner->sharedFolders()->create(['name' => 'Archive']);
+
+        $this->actingAs($owner)
+            ->put(route('folders.update', $folder), ['name' => 'Archive'])
+            ->assertSessionHasErrors('name');
+
+        $this->assertSame('Reports', $folder->fresh()->name);
+    }
+
+    public function test_members_cannot_rename_a_folder_they_do_not_own(): void
+    {
+        $owner = User::factory()->create();
+        $otherMember = User::factory()->create();
+        $folder = $owner->sharedFolders()->create(['name' => 'Reports']);
+
+        $this->actingAs($otherMember)
+            ->put(route('folders.update', $folder), ['name' => 'Changed'])
+            ->assertForbidden();
+
+        $this->assertSame('Reports', $folder->fresh()->name);
+    }
+
     public function test_uploading_a_folder_preserves_its_nested_structure(): void
     {
         Storage::fake('local');

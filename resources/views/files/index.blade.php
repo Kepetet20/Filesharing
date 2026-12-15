@@ -164,9 +164,34 @@
                                 data-folder-menu-toggle
                             >⋯</button>
                             <div class="folder-action-menu" id="folder-menu-{{ $folder->id }}" hidden>
+                                <button class="folder-menu-rename" type="button" data-folder-rename-trigger>Ubah nama folder</button>
                                 <button class="folder-menu-delete" type="button" data-folder-delete-trigger>Hapus folder</button>
                             </div>
                         </div>
+                        <dialog class="folder-delete-dialog" aria-labelledby="folder-rename-title-{{ $folder->id }}" data-folder-rename-dialog>
+                            <form method="POST" action="{{ route('folders.update', $folder) }}" class="folder-delete-form">
+                                @csrf
+                                @method('PUT')
+                                <div class="folder-delete-icon" aria-hidden="true">✎</div>
+                                <h2 id="folder-rename-title-{{ $folder->id }}">Ubah nama folder</h2>
+                                <label for="folder-name-{{ $folder->id }}">Nama folder</label>
+                                <input
+                                    id="folder-name-{{ $folder->id }}"
+                                    class="folder-confirmation-input"
+                                    type="text"
+                                    name="name"
+                                    value="{{ $folder->name }}"
+                                    maxlength="120"
+                                    autocomplete="off"
+                                    required
+                                    data-folder-rename-input
+                                >
+                                <div class="folder-delete-actions">
+                                    <button class="button button-secondary" type="button" data-folder-dialog-close>Batal</button>
+                                    <button class="button button-primary" type="submit">Simpan nama</button>
+                                </div>
+                            </form>
+                        </dialog>
                         <dialog class="folder-delete-dialog" aria-labelledby="folder-delete-title-{{ $folder->id }}" data-folder-delete-dialog>
                             <form method="POST" action="{{ route('folders.destroy', $folder) }}" class="folder-delete-form">
                                 @csrf
@@ -486,6 +511,19 @@
                     return;
                 }
 
+                const renameTrigger = event.target.closest('[data-folder-rename-trigger]');
+                if (renameTrigger) {
+                    const card = renameTrigger.closest('.folder-card');
+                    const dialog = card.querySelector('[data-folder-rename-dialog]');
+                    const input = dialog.querySelector('[data-folder-rename-input]');
+                    closeFolderMenus();
+                    dialog.showModal();
+                    input.focus();
+                    input.select();
+
+                    return;
+                }
+
                 const closeButton = event.target.closest('[data-folder-dialog-close]');
                 if (closeButton) {
                     closeButton.closest('dialog').close();
@@ -509,6 +547,14 @@
             });
 
             document.querySelectorAll('[data-folder-delete-dialog]').forEach((dialog) => {
+                dialog.addEventListener('click', (event) => {
+                    if (event.target === dialog) {
+                        dialog.close();
+                    }
+                });
+            });
+
+            document.querySelectorAll('[data-folder-rename-dialog]').forEach((dialog) => {
                 dialog.addEventListener('click', (event) => {
                     if (event.target === dialog) {
                         dialog.close();

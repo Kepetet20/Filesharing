@@ -167,7 +167,10 @@ a { color: inherit; text-decoration: none; }
 .folder-menu-toggle:focus-visible, .folder-menu-delete:focus-visible, .folder-delete-dialog button:focus-visible, .folder-confirmation-input:focus-visible { outline: 3px solid #b9dfd0; outline-offset: 2px; }
 .folder-action-menu { position: absolute; z-index: 4; top: calc(100% + 4px); right: 0; min-width: 145px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: white; box-shadow: 0 8px 24px #172b3a18; }
 .folder-action-menu[hidden] { display: none; }
-.folder-menu-delete { width: 100%; padding: 8px 10px; border: 0; border-radius: 5px; background: transparent; color: #a34a3d; cursor: pointer; font-size: 11px; text-align: left; }
+.folder-menu-rename, .folder-menu-delete { width: 100%; padding: 8px 10px; border: 0; border-radius: 5px; background: transparent; cursor: pointer; font-size: 11px; text-align: left; }
+.folder-menu-rename { color: #53636c; }
+.folder-menu-rename:hover { background: #eef7f4; color: var(--green-dark); }
+.folder-menu-delete { color: #a34a3d; }
 .folder-menu-delete:hover { background: #fff2ef; color: #963c31; }
 .folder-delete-dialog { width: min(440px, calc(100vw - 32px)); max-width: none; padding: 0; border: 1px solid #e8edef; border-radius: 14px; background: white; box-shadow: 0 24px 70px #172b3a30; color: var(--ink); }
 .folder-delete-dialog::backdrop { background: #172b3a80; backdrop-filter: blur(2px); }
