@@ -34,7 +34,7 @@
 
             <button type="submit" class="button button-primary login-submit">Masuk <span>→</span></button>
         </form>
-        <p class="login-footnote">Akun dikelola oleh administrator divisi.</p>
+        <p class="login-footnote">Akun dikelola oleh Gabriel Nih.</p>
     </main>
 </body>
 </html>
